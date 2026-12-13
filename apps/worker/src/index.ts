@@ -9,29 +9,30 @@ export default {
 		if (!match) return new Response('Not found', { status: 404 });
 
 		const [, siteId, route] = match;
+		const isForm = route === 'form';
 		let origin: string | undefined;
 		try {
 			const site = getSites(env).get(siteId);
-			if (!site) return json({ error: 'site_not_found' }, 404);
+			if (!site) return cors(json({ error: 'site_not_found' }, 404), origin, isForm);
 
 			origin = site.allowedOrigins.find(origin => origin === request.headers.get('Origin'));
 			let response: Response;
 			if (request.method === 'OPTIONS') {
 				response = preflight(origin);
-			} else if (route === 'form' && request.method === 'GET') {
+			} else if (isForm && request.method === 'GET') {
 				response = Response.json(publicForm(site), { headers: { 'cache-control': 'public, max-age=60' } });
 			} else if (route === 'submissions' && request.method === 'POST') {
 				response = await submit(request, env, ctx, site, origin);
 			} else {
-				response = methodNotAllowed(route === 'form' ? 'GET' : 'POST');
+				response = methodNotAllowed(isForm ? 'GET' : 'POST');
 			}
-			return cors(response, origin);
+			return cors(response, origin, isForm);
 		} catch (error) {
 			console.error(JSON.stringify({
 				message: 'Request failed', path: `/v1/sites/:siteId/${route}`, siteId,
 				error: error instanceof Error ? { name: error.name, message: error.message } : 'unknown',
 			}));
-			return cors(json({ error: 'internal' }, 500), origin);
+			return cors(json({ error: 'internal' }, 500), origin, isForm);
 		}
 	},
 

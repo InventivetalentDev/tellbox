@@ -51,7 +51,8 @@ export async function attempt(env: WorkerEnv, row: Delivery): Promise<void> {
 		update = env.DB.prepare(`UPDATE deliveries SET state='failed', last_error=?, ${clearLease} ${where}`).bind(result.code, row.id, row.lease_id);
 	} else {
 		const backoff = BACKOFF[row.attempts - 1];
-		const dueAt = now + Math.max(backoff + Math.floor(Math.random() * backoff * 0.1), result.retryAfterMs ?? 0);
+		const retryAfterMs = Math.min(result.retryAfterMs ?? 0, BACKOFF[BACKOFF.length - 1]);
+		const dueAt = now + Math.max(backoff + Math.floor(Math.random() * backoff * 0.1), retryAfterMs);
 		update = env.DB.prepare(`UPDATE deliveries SET due_at=?, last_error=?, ${clearLease} ${where}`).bind(dueAt, result.code, row.id, row.lease_id);
 	}
 	await update.run();

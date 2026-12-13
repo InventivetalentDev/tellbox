@@ -78,14 +78,19 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 		const timeout = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
 		return { kind: 'retry', code: timeout ? 'timeout' : 'network_error' };
 	}
-	if (response.ok) return { kind: 'ok' };
+	let result: SendResult;
 	const code = `http_${response.status}`;
-	if (response.status === 408 || response.status === 429 || response.status >= 500) {
+	if (response.ok) {
+		result = { kind: 'ok' };
+	} else if (response.status === 408 || response.status === 429 || response.status >= 500) {
 		const header = response.headers.get('Retry-After');
 		const delay = header !== null && /^\d+$/.test(header) ? Number(header) * 1000 : NaN;
-		return Number.isSafeInteger(delay) ? { kind: 'retry', code, retryAfterMs: delay } : { kind: 'retry', code };
+		result = Number.isSafeInteger(delay) ? { kind: 'retry', code, retryAfterMs: delay } : { kind: 'retry', code };
+	} else {
+		result = { kind: 'fail', code };
 	}
-	return { kind: 'fail', code };
+	await response.body?.cancel();
+	return result;
 }
 
 function truncate(text: string, limit: number): string {

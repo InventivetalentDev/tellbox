@@ -19,7 +19,7 @@ function report(overrides: Record<string, unknown> = {}) {
 	return { requestId: crypto.randomUUID(), formRevision: 1, category: 'bug', message: '  Example feedback  ', turnstileToken: 'test-token', ...overrides };
 }
 
-function post(body: string, site = 'example', origin = ORIGIN, headers: HeadersInit = {}): Request {
+function post(body: BodyInit, site = 'example', origin = ORIGIN, headers: HeadersInit = {}): Request {
 	return new Request(`${WORKER}/v1/sites/${site}/submissions`, {
 		method: 'POST',
 		headers: { Origin: origin, 'content-type': 'application/json', 'CF-Connecting-IP': `192.0.2.${++ip}`, ...headers },
@@ -82,8 +82,10 @@ describe('Site config and form', () => {
 		const disallowed = await exports.default.fetch(formUrl(), { headers: { Origin: ORIGIN + ':3000' } });
 		expect(disallowed.status).toBe(200);
 		expect(disallowed.headers.has('access-control-allow-origin')).toBe(false);
+		expect(disallowed.headers.get('vary')).toBe('Origin');
 		const missing = await exports.default.fetch(formUrl('missing'));
 		expect(missing.status).toBe(404);
+		expect(missing.headers.get('vary')).toBe('Origin');
 		expect(await missing.json()).toEqual({ error: 'site_not_found' });
 	});
 
@@ -225,9 +227,17 @@ describe('Submissions', () => {
 	});
 
 	it('caps the declared and actual body size before verification', async () => {
-		const oversized = [post('{}', 'example', ORIGIN, { 'content-length': '16385' }), post(JSON.stringify(report({ message: 'é'.repeat(8192) })))];
+		const streamed = post(new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(new Uint8Array(16_384));
+				controller.enqueue(new Uint8Array(1));
+				controller.close();
+			},
+		}));
+		expect(streamed.headers.has('content-length')).toBe(false);
+		const oversized = [post('{}', 'example', ORIGIN, { 'content-length': '16385' }), streamed];
 		for (const request of oversized) {
-			const response = await exports.default.fetch(request);
+			const response = await worker.fetch(request, env, createExecutionContext());
 			expect(response.status).toBe(413);
 			expect(await response.json()).toEqual({ error: 'too_large' });
 		}

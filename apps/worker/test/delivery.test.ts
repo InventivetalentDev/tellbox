@@ -107,6 +107,18 @@ describe('Delivery', () => {
 		expect((await row(id))!.due_at).toBeLessThanOrEqual(Date.now() + 120_000);
 	});
 
+	it('caps a year-long Retry-After at two hours', async () => {
+		status = 429;
+		retryAfter = '31536000';
+		const { id } = await addDelivery();
+		const before = Date.now();
+		await deliverNow(env, [id]);
+		const pending = await row(id);
+		expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
+		expect(pending!.due_at).toBeGreaterThanOrEqual(before + 7_200_000);
+		expect(pending!.due_at).toBeLessThanOrEqual(Date.now() + 7_200_000);
+	});
+
 	it.each([301, 404])('fails HTTP %i without a retry', async code => {
 		status = code;
 		const { id } = await addDelivery();

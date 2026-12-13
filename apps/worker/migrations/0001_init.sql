@@ -2,7 +2,7 @@ CREATE TABLE submissions (
   id TEXT PRIMARY KEY,             -- random UUID, returned to the visitor as the receipt
   site_id TEXT NOT NULL,
   request_id TEXT NOT NULL,        -- client-generated per send intent; makes retries idempotent
-  content_hash TEXT NOT NULL,      -- SHA-256 of the normalized submission, to compare retries
+  content_hash TEXT NOT NULL,      -- SHA-256 of the client's submission without the Turnstile token, to compare retries
   form_revision INTEGER NOT NULL,
   created_at INTEGER NOT NULL,     -- unix ms
   expires_at INTEGER NOT NULL,     -- unix ms
