@@ -14,6 +14,7 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 	const ratingText = rating && (rating.kind === 'stars' ? `${rating.value}/5` : rating.value === 1 ? 'Up' : 'Down');
 	const title = `${site.categories.find(category => category.id === sub.category)?.label?.en || sub.category} · ${site.id}`;
 	const timestamp = new Date(sub.created_at).toISOString();
+	const link = env.ADMIN_URL ? `${env.ADMIN_URL.replace(/\/$/, '')}/submissions/${sub.id}` : undefined;
 	const headers = new Headers({ 'content-type': 'application/json' });
 	let body: string;
 
@@ -23,6 +24,7 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 				allowed_mentions: { parse: [] },
 				embeds: [{
 					title: truncate(title, 256),
+					url: link,
 					description: message === null ? undefined : truncate(escapeDiscord(message), 4000),
 					fields: [
 						...(ratingText ? [{ name: 'Rating', value: truncate(ratingText, 1024) }] : []),
@@ -34,7 +36,8 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 			});
 			break;
 		case 'slack': {
-			const text = [title, message, ratingText && `Rating: ${ratingText}`, page && `Page: ${page}`, sub.id, timestamp].filter(Boolean).join('\n');
+			// Markup parsing is off for visitor text, so the viewer link is a plain URL rather than <url|text>.
+			const text = [title, message, ratingText && `Rating: ${ratingText}`, page && `Page: ${page}`, sub.id, timestamp, link && `Viewer: ${link}`].filter(Boolean).join('\n');
 			body = JSON.stringify({
 				text: text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
 				mrkdwn: false, unfurl_links: false, unfurl_media: false,
@@ -46,6 +49,7 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 			headers.set('Title', `${sub.category} - ${site.id}`);
 			headers.set('Tags', 'speech_balloon');
 			headers.set('Markdown', 'no');
+			if (link) headers.set('Click', link);
 			if (target.tokenSecret !== undefined) {
 				const token = readSecret(env, target.tokenSecret);
 				if (!token) return { kind: 'fail', code: 'missing_secret' };

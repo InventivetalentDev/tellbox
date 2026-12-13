@@ -33,6 +33,9 @@ export default defineConfig(async () => {
 					bindings: {
 						TEST_MIGRATIONS: migrations,
 						SITES: [site, { ...site, id: 'other', pageUrl: 'off', targets: [] }],
+						ACCESS_TEAM_DOMAIN: 'https://test.cloudflareaccess.com',
+						ACCESS_AUD: 'test-aud',
+						ADMIN_URL: 'https://feedback.example.com/admin',
 						TURNSTILE_SECRET: 'test-turnstile',
 						DISCORD_WEBHOOK_URL: 'https://example.com/discord',
 						SLACK_WEBHOOK_URL: 'https://example.com/slack',
