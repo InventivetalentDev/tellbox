@@ -61,7 +61,7 @@ describe('Site config and form', () => {
 	it('loads valid config and rejects unknown keys, bad references and duplicate ids', () => {
 		const site = getSites(env).get('example')!;
 		expect(site.categories.map(category => category.id)).toEqual(['bug', 'general']);
-		const config = (...sites: unknown[]) => getSites({ SITES: JSON.stringify(sites) });
+		const config = (...sites: unknown[]) => getSites({ SITES: sites });
 		expect(() => config({ ...site, turnstile: { ...site.turnstile, extra: true } })).toThrow(/turnstile.*unknown key.*example/);
 		expect(() => config({ ...site, rating: { kind: 'thumbs', categories: ['bad'] } })).toThrow(/rating.categories.*example/);
 		expect(() => config(site, site)).toThrow(/id.*example/);
@@ -132,6 +132,13 @@ describe('Submissions', () => {
 		});
 	});
 
+	it('stores a whitespace-only contact as null', async () => {
+		const response = await submit(report({ contact: '   ' }));
+		expect(response.status).toBe(201);
+		const { id } = await response.json<{ id: string }>();
+		expect(await env.DB.prepare('SELECT contact FROM submissions WHERE id=?').bind(id).first()).toEqual({ contact: null });
+	});
+
 	it('rejects disallowed or missing origins before verification', async () => {
 		const response = await submit(report(), 'example', 'https://other.example.com');
 		expect(response.status).toBe(403);
@@ -166,10 +173,10 @@ describe('Submissions', () => {
 		const body = report({ context: { alpha: 'a', beta: 'b' } });
 		const first = await submit(body);
 		expect(first.status).toBe(201);
-		const replay = await submit({ ...body, message: 'Example feedback', context: { beta: 'b', alpha: 'a' }, turnstileToken: 'fresh-token' });
+		const replay = await submit({ ...body, context: { beta: 'b', alpha: 'a' }, turnstileToken: 'fresh-token' });
 		expect(replay.status).toBe(200);
 		expect(await replay.json()).toEqual(await first.json());
-		const conflict = await submit({ ...body, message: 'Changed feedback' });
+		const conflict = await submit({ ...body, message: 'Example feedback' });
 		expect(conflict.status).toBe(409);
 		expect(await conflict.json()).toEqual({ error: 'request_id_conflict' });
 		expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM deliveries').first('count')).toBe(2);
@@ -189,7 +196,7 @@ describe('Submissions', () => {
 		expect(first.status).toBe(201);
 		const site = getSites(env).get('example')!;
 		const revised: SiteConfig = { ...site, revision: 2, pageUrl: 'off' };
-		const testEnv = { ...env, SITES: JSON.stringify([revised]), SUBMIT_LIMITER: undefined };
+		const testEnv = { ...env, SITES: [revised], SUBMIT_LIMITER: undefined };
 		const replay = await direct(body, testEnv);
 		expect(replay.status).toBe(200);
 		expect(await replay.json()).toEqual(await first.json());

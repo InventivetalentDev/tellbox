@@ -32,7 +32,7 @@ export default defineConfig(async () => {
 				miniflare: {
 					bindings: {
 						TEST_MIGRATIONS: migrations,
-						SITES: JSON.stringify([site, { ...site, id: 'other', pageUrl: 'off', targets: [] }]),
+						SITES: [site, { ...site, id: 'other', pageUrl: 'off', targets: [] }],
 						TURNSTILE_SECRET: 'test-turnstile',
 						DISCORD_WEBHOOK_URL: 'https://example.com/discord',
 						SLACK_WEBHOOK_URL: 'https://example.com/slack',

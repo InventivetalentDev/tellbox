@@ -77,6 +77,15 @@ describe('Delivery', () => {
 		expect(body).not.toContain('private');
 	});
 
+	it('truncates a 2000-character page URL in the Discord embed', async () => {
+		const { id, submissionId } = await addDelivery();
+		const pageUrl = ORIGIN + '/' + 'a'.repeat(1999 - ORIGIN.length);
+		await env.DB.prepare('UPDATE submissions SET page_url=? WHERE id=?').bind(pageUrl, submissionId).run();
+		await deliverNow(env, [id]);
+		const { body } = wireRequest('/discord');
+		expect(JSON.parse(body).embeds[0].fields).toContainEqual({ name: 'Page', value: pageUrl.slice(0, 1023) + '…' });
+	});
+
 	it('keeps a 503 pending with exponential backoff and jitter', async () => {
 		status = 503;
 		const { id } = await addDelivery();
@@ -180,7 +189,7 @@ describe('Delivery', () => {
 		expect(text).toContain('Page: ' + ORIGIN + '/page');
 		const { headers, body } = wireRequest('/ntfy');
 		expect(body).toBe('Feedback <@example> & details');
-		expect(headers.get('Title')).toBe('bug · example');
+		expect(headers.get('Title')).toBe('bug - example');
 		expect(headers.get('Tags')).toBe('speech_balloon');
 		expect(headers.get('Markdown')).toBe('no');
 		expect(headers.get('Authorization')).toBe('Bearer test-ntfy');
@@ -190,7 +199,7 @@ describe('Delivery', () => {
 		const { id } = await addDelivery('webhook');
 		const site = getSites(env).get('example')!;
 		const targets = site.targets.map(target => target.id === 'webhook' ? { ...target, payload: 'full' } : target);
-		await deliverNow({ ...env, SITES: JSON.stringify([{ ...site, targets }]) }, [id]);
+		await deliverNow({ ...env, SITES: [{ ...site, targets }] }, [id]);
 		expect(JSON.parse(wireRequest('/webhook').body).submission).toEqual({
 			id: expect.any(String), createdAt: expect.any(Number), category: 'bug', rating: { kind: 'thumbs', value: 1 },
 			message: 'Feedback <@example> & details', pageUrl: ORIGIN + '/page', context: { version: 'test' },

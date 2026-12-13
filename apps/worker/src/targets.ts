@@ -25,8 +25,8 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 					title,
 					description: message === null ? undefined : truncate(message, 4000),
 					fields: [
-						...(ratingText ? [{ name: 'Rating', value: ratingText }] : []),
-						...(page ? [{ name: 'Page', value: page }] : []),
+						...(ratingText ? [{ name: 'Rating', value: truncate(ratingText, 1024) }] : []),
+						...(page ? [{ name: 'Page', value: truncate(page, 1024) }] : []),
 					],
 					footer: { text: sub.id },
 					timestamp,
@@ -40,7 +40,7 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 		}
 		case 'ntfy':
 			headers.set('content-type', 'text/plain');
-			headers.set('Title', `${sub.category} · ${site.id}`);
+			headers.set('Title', `${sub.category} - ${site.id}`);
 			headers.set('Tags', 'speech_balloon');
 			headers.set('Markdown', 'no');
 			if (target.tokenSecret !== undefined) {

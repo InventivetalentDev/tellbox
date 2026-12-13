@@ -65,7 +65,11 @@ export async function deliverNow(env: WorkerEnv, ids: string[], now?: number): P
 		}));
 		for (const [offset, result] of results.entries()) {
 			if (result.status === 'rejected') {
-				console.error(JSON.stringify({ message: 'Delivery failed', deliveryId: ids[index + offset], error: 'internal' }));
+				const error: unknown = result.reason;
+				console.error(JSON.stringify({
+					message: 'Delivery failed', deliveryId: ids[index + offset],
+					error: error instanceof Error ? { name: error.name, message: error.message } : 'unknown',
+				}));
 			}
 		}
 	}

@@ -31,21 +31,15 @@ export function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 const siteId = /^[a-z0-9-]{1,64}$/;
-let cache: { source: string; sites: Map<string, SiteConfig> } | undefined;
+let cache: { source: unknown[]; sites: Map<string, SiteConfig> } | undefined;
 
 export function getSites(env: Pick<WorkerEnv, 'SITES'>): Map<string, SiteConfig> {
 	const source = env.SITES;
-	if (cache?.source === source) return cache.sites;
+	if (cache && cache.source === source) return cache.sites;
 
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(source);
-	} catch {
-		throw new SiteConfigError('Invalid SITES JSON');
-	}
-	if (!Array.isArray(parsed)) throw new SiteConfigError('Invalid SITES array');
+	if (!Array.isArray(source)) throw new SiteConfigError('Invalid SITES array');
 	const sites = new Map<string, SiteConfig>();
-	for (const [index, raw] of parsed.entries()) {
+	for (const [index, raw] of source.entries()) {
 		const site = validateSite(raw, index);
 		if (sites.has(site.id)) throw new SiteConfigError(`Duplicate id for site ${site.id}`);
 		sites.set(site.id, site);

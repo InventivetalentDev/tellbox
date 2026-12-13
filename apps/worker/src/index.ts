@@ -1,5 +1,5 @@
 import { purge, sweep } from './delivery.ts';
-import { getSites, publicForm, SiteConfigError } from './sites.ts';
+import { getSites, publicForm } from './sites.ts';
 import { cors, json, preflight, submit } from './submissions.ts';
 
 export default {
@@ -29,7 +29,7 @@ export default {
 		} catch (error) {
 			console.error(JSON.stringify({
 				message: 'Request failed', path: `/v1/sites/:siteId/${route}`, siteId,
-				error: error instanceof SiteConfigError ? error.message : 'internal',
+				error: error instanceof Error ? { name: error.name, message: error.message } : 'unknown',
 			}));
 			return cors(json({ error: 'internal' }, 500), origin);
 		}

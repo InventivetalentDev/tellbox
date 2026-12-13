@@ -155,46 +155,29 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 	}
 	const field = invalidEnvelope(raw);
 	if (field !== undefined) return invalid(field);
-	const body = raw as Envelope;
-	const failedVerification = await verify(env, site, body.turnstileToken, ip);
+	const { turnstileToken, ...body } = raw as Envelope;
+	const failedVerification = await verify(env, site, turnstileToken, ip);
 	if (failedVerification) return failedVerification;
 
 	const { requestId, formRevision, category, rating, context, system } = body;
-	const message = body.message?.trim() || null;
-	const contact = body.contact?.trim() ?? null;
-	const page = body.pageUrl === undefined ? null : URL.parse(body.pageUrl);
-	const pagePath = page ? page.origin + page.pathname : null;
-	const pageUrl = (mode: SiteConfig['pageUrl']) => mode === 'path' ? pagePath : body.pageUrl ?? null;
-	const ratingValue = rating?.kind === 'thumbs'
-		? rating.value === 'up' ? 1 : rating.value === 'down' ? -1 : null
-		: typeof rating?.value === 'number' ? rating.value : null;
-	const contextValid = !context || (Object.keys(context).length <= 10 && Object.entries(context).every(([key, value]) =>
-		/^[a-zA-Z0-9_-]{1,32}$/.test(key) && typeof value === 'string' && value.length <= 200,
-	));
-	const systemValid = !system || validSystem(system);
-	const normalized = {
-		formRevision, category, message, ratingKind: rating?.kind ?? null, ratingValue, contact,
-		context: contextValid ? context : false, system: systemValid ? system : false,
-	};
-	// Keep the URL mode in the hash so a replay still uses the original revision's URL rules.
-	const fingerprint = (mode: SiteConfig['pageUrl']) => sha256(stableJson({
-		...normalized, pageUrl: body.pageUrl === undefined ? null : { mode, value: pageUrl(mode) ?? body.pageUrl },
-	}));
-	const hash = await fingerprint(site.pageUrl);
+	const hash = await sha256(stableJson(body));
 	const existing = () => env.DB.prepare('SELECT id, content_hash FROM submissions WHERE site_id=? AND request_id=?')
 		.bind(site.id, requestId).first<{ id: string; content_hash: string }>();
-	async function replay(row: { id: string; content_hash: string }): Promise<Response> {
+	function replay(row: { id: string; content_hash: string }): Response {
 		if (row.content_hash === hash) return json({ id: row.id }, 200);
-		if (formRevision !== site.revision && body.pageUrl !== undefined) {
-			for (const mode of ['path', 'full'] as const) {
-				if (mode !== site.pageUrl && row.content_hash === await fingerprint(mode)) return json({ id: row.id }, 200);
-			}
-		}
 		return json({ error: 'request_id_conflict' }, 409);
 	}
 	const prior = await existing();
 	if (prior) return replay(prior);
 	if (formRevision !== site.revision) return json({ error: 'form_changed' }, 409);
+
+	const message = body.message?.trim() || null;
+	const contact = body.contact?.trim() || null;
+	const page = body.pageUrl === undefined ? null : URL.parse(body.pageUrl);
+	const pageUrl = site.pageUrl === 'path' && page ? page.origin + page.pathname : body.pageUrl ?? null;
+	const ratingValue = rating?.kind === 'thumbs'
+		? rating.value === 'up' ? 1 : rating.value === 'down' ? -1 : null
+		: typeof rating?.value === 'number' ? rating.value : null;
 
 	const config = site.categories.find(item => item.id === category);
 	if (!config) return invalid('category');
@@ -206,8 +189,10 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 	if (contact !== null && (!site.contact || contact.length > 254 || !/^[^@]+@[^@]+$/.test(contact))) return invalid('contact');
 	if (body.pageUrl !== undefined && (site.pageUrl === 'off' || page?.origin !== origin ||
 		(site.pageUrl === 'full' && body.pageUrl.length > 2048))) return invalid('pageUrl');
-	if (!contextValid) return invalid('context');
-	if (system && (!site.systemInfo?.categories.includes(category) || !systemValid)) return invalid('system');
+	if (context && (Object.keys(context).length > 10 || !Object.entries(context).every(([key, value]) =>
+		/^[a-zA-Z0-9_-]{1,32}$/.test(key) && typeof value === 'string' && value.length <= 200,
+	))) return invalid('context');
+	if (system && (!site.systemInfo?.categories.includes(category) || !validSystem(system))) return invalid('system');
 
 	const id = crypto.randomUUID();
 	const now = Date.now();
@@ -220,7 +205,7 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 				 category, rating_kind, rating, message, contact, page_url, context, system)
 				 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			).bind(id, site.id, requestId, hash, formRevision, now, now + site.retentionDays * 86_400_000, category,
-				normalized.ratingKind, ratingValue, message, contact, pageUrl(site.pageUrl), context ? stableJson(context) : null, system ? stableJson(system) : null),
+				rating?.kind ?? null, ratingValue, message, contact, pageUrl, context ? stableJson(context) : null, system ? stableJson(system) : null),
 			...targets.map((target, index) => env.DB.prepare(
 				'INSERT INTO deliveries (id, submission_id, site_id, target_id, due_at) VALUES (?,?,?,?,?)',
 			).bind(deliveryIds[index], id, site.id, target.id, now)),
