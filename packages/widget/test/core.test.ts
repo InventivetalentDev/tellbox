@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanContext, collectSystemInfo, createClient, pageUrlFor, type PublicForm } from '../src/core.ts';
+import { cleanContext, collectSystemInfo, createClient, loadTurnstile, pageUrlFor, type PublicForm } from '../src/core.ts';
 
 const endpoint = 'https://feedback.example.org';
 const client = createClient({ endpoint: endpoint + '/', site: 'example' });
@@ -173,5 +173,24 @@ describe('collectSystemInfo', () => {
 		} finally {
 			Reflect.deleteProperty(navigator, 'userAgentData');
 		}
+	});
+});
+
+describe('loadTurnstile', () => {
+	it('loads the script again after a failed load', async () => {
+		// Capture the script instead of letting the test DOM try to fetch it.
+		const scripts: HTMLScriptElement[] = [];
+		vi.spyOn(document.head, 'append').mockImplementation(node => { scripts.push(node as HTMLScriptElement); });
+		const failed = loadTurnstile();
+		scripts[0].onerror!(new Event('error'));
+		await expect(failed).rejects.toMatchObject({ code: 'verification_unavailable' });
+
+		const loaded = loadTurnstile();
+		expect(scripts).toHaveLength(2);
+		const fake = { render: vi.fn(), reset: vi.fn(), remove: vi.fn() };
+		window.turnstile = fake;
+		(scripts[1].onload as () => void)();
+		await expect(loaded).resolves.toBe(fake);
+		delete window.turnstile;
 	});
 });

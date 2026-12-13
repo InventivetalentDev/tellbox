@@ -261,13 +261,14 @@ export class TellboxWidget extends HTMLElement {
 		this.#submit = element('button', undefined, 'submit');
 		this.#submit.type = 'submit';
 		this.#updateSubmit();
-		this.#showError(this.#code);
 		form.append(privacy, slot, this.#status, this.#submit);
 		form.addEventListener('submit', event => {
 			event.preventDefault();
 			void this.#send(message, required);
 		});
 		this.#body.replaceChildren(form);
+		// Set the text after the live region is in the page, so screen readers announce it.
+		this.#showError(this.#code);
 	}
 
 	#renderRating(kind: Rating['kind']) {
@@ -356,10 +357,12 @@ export class TellboxWidget extends HTMLElement {
 		}
 
 		const form = this.#form!;
-		const context = typeof this.context === 'function' ? this.context() : this.context;
-		const snapshot = { ...draft, context: cleanContext({ ...context, ...this.#openContext }) };
-		const key = JSON.stringify(snapshot);
-		if (this.#pending?.key !== key) this.#pending = { key, envelope: this.#client!.prepare(form, snapshot) };
+		// Context is captured with the envelope, like the page URL, so a retry of an unchanged draft keeps its request ID.
+		const key = JSON.stringify(draft);
+		if (this.#pending?.key !== key) {
+			const context = typeof this.context === 'function' ? this.context() : this.context;
+			this.#pending = { key, envelope: this.#client!.prepare(form, { ...draft, context: cleanContext({ ...context, ...this.#openContext }) }) };
+		}
 		this.#sending = true;
 		this.#updateSubmit();
 		this.#showError();
@@ -386,6 +389,8 @@ export class TellboxWidget extends HTMLElement {
 		} finally {
 			this.#sending = false;
 			this.#updateSubmit();
+			// Disabling the focused Send button moves focus out of the dialog; bring it back for keyboard users.
+			if (this.#dialog.open && !this.shadowRoot!.activeElement && !this.contains(document.activeElement)) this.#submit?.focus();
 		}
 	}
 

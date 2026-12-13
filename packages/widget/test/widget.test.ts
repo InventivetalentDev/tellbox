@@ -157,6 +157,21 @@ describe('TellboxWidget', () => {
 		expect(reset).toHaveBeenCalledTimes(2);
 	});
 
+	it('keeps the request ID on retry when the context callback returns new values', async () => {
+		fetch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(Response.json({ id: 'receipt-3' }, { status: 201 }));
+		let calls = 0;
+		widget.context = () => ({ route: 'call-' + ++calls });
+		await widget.open();
+		edit('Example feedback');
+		submit();
+		await expectStatus(strings.en.errors.network);
+		submit();
+		await vi.waitFor(() => expect(query('[part="success"]').textContent).toContain('receipt-3'));
+		const [first, second] = requests();
+		expect(second.requestId).toBe(first.requestId);
+		expect(second.context).toEqual({ route: 'call-1' });
+	});
+
 	it('assigns a new request ID when the user edits a failed draft', async () => {
 		fetch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(Response.json({ id: 'receipt-2' }, { status: 201 }));
 		await widget.open();

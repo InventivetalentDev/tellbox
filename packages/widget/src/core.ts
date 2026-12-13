@@ -221,7 +221,12 @@ export function loadTurnstile(): Promise<Turnstile> {
 	if (window.turnstile) return Promise.resolve(window.turnstile);
 	return turnstileLoad ??= new Promise((resolve, reject) => {
 		const script = document.createElement('script');
-		const unavailable = () => reject(new TellboxError('verification_unavailable'));
+		// Forget a failed load so the next send can try again, for example after a blocker is turned off.
+		const unavailable = () => {
+			script.remove();
+			turnstileLoad = undefined;
+			reject(new TellboxError('verification_unavailable'));
+		};
 		script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 		script.async = true;
 		script.onload = () => window.turnstile ? resolve(window.turnstile) : unavailable();
