@@ -5,6 +5,8 @@
 	"compatibility_date": "2026-12-04",
 	"workers_dev": false,
 	"preview_urls": false,
+	// Serves the widget script at /v1/widget.js. `yarn dev` and `yarn deploy` build it first.
+	"assets": { "directory": "../../packages/widget/dist/public" },
 	// Invocation logs can contain visitor request details.
 	"observability": { "enabled": true, "logs": { "invocation_logs": false } },
 	"d1_databases": [
