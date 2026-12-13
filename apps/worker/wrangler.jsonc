@@ -23,12 +23,16 @@
 				"id": "example",
 				"revision": 1,
 				"allowedOrigins": ["http://localhost:3000"],
-				"categories": [{ "id": "feedback", "requiresText": true }],
-				"defaultCategory": "feedback",
-				"rating": null,
-				"contact": false,
-				"pageUrl": "off",
-				"systemInfo": null,
+				"categories": [
+					{ "id": "bug", "requiresText": true },
+					{ "id": "feature", "requiresText": true },
+					{ "id": "general", "requiresText": false }
+				],
+				"defaultCategory": "general",
+				"rating": { "kind": "thumbs", "categories": ["general"] },
+				"contact": true,
+				"pageUrl": "full",
+				"systemInfo": { "categories": ["bug"] },
 				"retentionDays": 90,
 				"turnstile": { "siteKey": "1x00000000000000000000AA", "secret": "TURNSTILE_SECRET" },
 				"targets": [{ "id": "discord", "type": "discord", "urlSecret": "DISCORD_WEBHOOK_URL" }]

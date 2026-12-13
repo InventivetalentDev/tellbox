@@ -4,3 +4,6 @@ node_modules/
 .yarn/install-state.gz
 # Planning notes that name the maintainer's own sites.
 .design-partner/
+
+# Widget build output
+dist/
