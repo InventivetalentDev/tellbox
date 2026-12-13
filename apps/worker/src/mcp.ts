@@ -33,7 +33,7 @@ const listInput = z.object({
 	site: z.string().optional().describe('Configured site ID.'),
 	category: z.string().optional(),
 	status: z.enum(['new', 'done', 'all']).default('new'),
-	since: z.string().optional().describe('Include submissions created at or after this ISO 8601 date or datetime.'),
+	since: z.string().optional().describe('Include submissions created at or after this ISO 8601 date or datetime. Values without a UTC offset are read as UTC.'),
 	limit: z.int().min(1).max(100).default(20),
 	offset: z.int().min(0).default(0),
 });
