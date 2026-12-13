@@ -259,11 +259,11 @@ describe('Delivery', () => {
 		expect(headers.get('Click')).toBe(`https://feedback.example.com/admin/submissions/${ntfy.submissionId}`);
 	});
 
-	it('omits viewer links when ADMIN_URL is empty', async () => {
+	it.each(['', 'feedback.example.com/admin'])('omits viewer links when ADMIN_URL is %j', async adminUrl => {
 		const discord = await addDelivery();
 		const slack = await addDelivery('slack');
 		const ntfy = await addDelivery('ntfy');
-		await deliverNow({ ...env, ADMIN_URL: '' }, [discord.id, slack.id, ntfy.id]);
+		await deliverNow({ ...env, ADMIN_URL: adminUrl }, [discord.id, slack.id, ntfy.id]);
 		expect(JSON.parse(wireRequest('/discord').body).embeds[0]).not.toHaveProperty('url');
 		expect(JSON.parse(wireRequest('/slack').body).text.split('\n').at(-1)).toBe(new Date(slack.now).toISOString());
 		expect(wireRequest('/ntfy').headers.has('Click')).toBe(false);
