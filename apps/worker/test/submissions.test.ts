@@ -1,0 +1,248 @@
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import { env, exports } from 'cloudflare:workers';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import worker from '../src/index.ts';
+import { getSites, type SiteConfig } from '../src/sites.ts';
+
+const ORIGIN = 'https://example.com';
+const WORKER = 'https://worker.example.com';
+const VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const goodVerification = { success: true, action: 'feedback', hostname: 'example.com' };
+
+let verification: object;
+let unavailable: boolean;
+let ip = 0;
+
+const formUrl = (site = 'example') => `${WORKER}/v1/sites/${site}/form`;
+
+function report(overrides: Record<string, unknown> = {}) {
+	return { requestId: crypto.randomUUID(), formRevision: 1, category: 'bug', message: '  Example feedback  ', turnstileToken: 'test-token', ...overrides };
+}
+
+function post(body: string, site = 'example', origin = ORIGIN, headers: HeadersInit = {}): Request {
+	return new Request(`${WORKER}/v1/sites/${site}/submissions`, {
+		method: 'POST',
+		headers: { Origin: origin, 'content-type': 'application/json', 'CF-Connecting-IP': `192.0.2.${++ip}`, ...headers },
+		body,
+	});
+}
+
+async function submit(body: object, site = 'example', origin = ORIGIN) {
+	return exports.default.fetch(post(JSON.stringify(body), site, origin));
+}
+
+async function direct(body: object, testEnv: WorkerEnv) {
+	const ctx = createExecutionContext();
+	const response = await worker.fetch(post(JSON.stringify(body)), testEnv, ctx);
+	await waitOnExecutionContext(ctx);
+	return response;
+}
+
+beforeEach(async () => {
+	await env.DB.prepare('DELETE FROM submissions').run();
+	verification = goodVerification;
+	unavailable = false;
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, _init) => {
+		const url = String(input);
+		if (url === VERIFY) {
+			if (unavailable) throw new Error('test network error');
+			return Response.json(verification);
+		}
+		if (url === ORIGIN + '/discord' || url === ORIGIN + '/webhook' || url === ORIGIN + '/slack' || url === ORIGIN + '/ntfy') {
+			return new Response(null, { status: 204 });
+		}
+		throw new Error('Unexpected outbound request');
+	});
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('Site config and form', () => {
+	it('loads valid config and rejects unknown keys, bad references and duplicate ids', () => {
+		const site = getSites(env).get('example')!;
+		expect(site.categories.map(category => category.id)).toEqual(['bug', 'general']);
+		const config = (...sites: unknown[]) => getSites({ SITES: JSON.stringify(sites) });
+		expect(() => config({ ...site, turnstile: { ...site.turnstile, extra: true } })).toThrow(/turnstile.*unknown key.*example/);
+		expect(() => config({ ...site, rating: { kind: 'thumbs', categories: ['bad'] } })).toThrow(/rating.categories.*example/);
+		expect(() => config(site, site)).toThrow(/id.*example/);
+	});
+
+	it('serves the public projection with exact-origin CORS', async () => {
+		const response = await exports.default.fetch(formUrl(), { headers: { Origin: ORIGIN } });
+		expect(response.status).toBe(200);
+		expect(response.headers.get('cache-control')).toBe('public, max-age=60');
+		expect(response.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+		expect(response.headers.get('vary')).toBe('Origin');
+		expect(await response.json()).toEqual({
+			siteId: 'example', revision: 1,
+			categories: [{ id: 'bug', requiresText: true, label: { en: 'Bug' } }, { id: 'general', requiresText: false }],
+			defaultCategory: 'bug', rating: { kind: 'thumbs', categories: ['general'] },
+			contact: true, pageUrl: 'path', systemInfo: { categories: ['bug'] }, turnstileSiteKey: '1x00000000000000000000AA',
+		});
+		const disallowed = await exports.default.fetch(formUrl(), { headers: { Origin: ORIGIN + ':3000' } });
+		expect(disallowed.status).toBe(200);
+		expect(disallowed.headers.has('access-control-allow-origin')).toBe(false);
+		const missing = await exports.default.fetch(formUrl('missing'));
+		expect(missing.status).toBe(404);
+		expect(await missing.json()).toEqual({ error: 'site_not_found' });
+	});
+
+	it('answers preflight for both routes and rejects other methods', async () => {
+		for (const url of [formUrl(), post('{}').url]) {
+			const response = await exports.default.fetch(url, { method: 'OPTIONS', headers: { Origin: ORIGIN } });
+			expect(response.status).toBe(204);
+			expect(response.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+			expect(response.headers.get('vary')).toBe('Origin');
+			expect(response.headers.get('access-control-allow-methods')).toBe('GET, POST');
+			expect(response.headers.get('access-control-allow-headers')).toBe('content-type');
+			expect(response.headers.get('access-control-max-age')).toBe('86400');
+			expect(response.headers.has('access-control-allow-credentials')).toBe(false);
+		}
+		const response = await exports.default.fetch(formUrl(), { method: 'POST', headers: { Origin: ORIGIN } });
+		expect(response.status).toBe(405);
+		expect(response.headers.get('allow')).toBe('GET');
+		expect(response.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+	});
+});
+
+describe('Submissions', () => {
+	it('stores normalized answers and queues only matching targets', async () => {
+		const body = report({
+			contact: ' person@example.com ', pageUrl: ORIGIN + '/feedback?query=1#heading',
+			context: { build: 'test' }, system: { viewport: { width: 800, height: 600 } },
+		});
+		const response = await submit(body);
+		expect(response.status).toBe(201);
+		expect(response.headers.get('cache-control')).toBe('no-store');
+		expect(response.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+		const { id } = await response.json<{ id: string }>();
+		const stored = await env.DB.prepare('SELECT * FROM submissions WHERE id=?').bind(id).first();
+		expect(stored).toMatchObject({
+			id, site_id: 'example', request_id: body.requestId, form_revision: 1, category: 'bug',
+			message: 'Example feedback', contact: 'person@example.com', page_url: ORIGIN + '/feedback',
+			context: JSON.stringify({ build: 'test' }), system: JSON.stringify({ viewport: { height: 600, width: 800 } }),
+		});
+		expect(Number(stored?.expires_at) - Number(stored?.created_at)).toBe(30 * 86_400_000);
+		expect(await env.DB.prepare('SELECT target_id FROM deliveries WHERE submission_id=? ORDER BY target_id').bind(id).all())
+			.toMatchObject({ results: [{ target_id: 'discord' }, { target_id: 'webhook' }] });
+		const [, init] = vi.mocked(fetch).mock.calls.find(([url]) => url === VERIFY)!;
+		expect(init?.body).toBeInstanceOf(URLSearchParams);
+		expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
+			secret: 'test-turnstile', response: 'test-token', remoteip: expect.stringMatching(/^192\.0\.2\./),
+		});
+	});
+
+	it('rejects disallowed or missing origins before verification', async () => {
+		const response = await submit(report(), 'example', 'https://other.example.com');
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: 'origin_not_allowed' });
+		expect(response.headers.has('access-control-allow-origin')).toBe(false);
+		const request = post(JSON.stringify(report()));
+		request.headers.delete('Origin');
+		expect((await exports.default.fetch(request)).status).toBe(403);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it.each([{ success: false }, { action: 'login' }, { hostname: 'other.example.com' }])(
+		'rejects verification result %j',
+		async result => {
+			verification = { ...goodVerification, ...result };
+			const response = await submit(report());
+			expect(response.status).toBe(403);
+			expect(await response.json()).toEqual({ error: 'verification_failed' });
+			expect(response.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+			expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM submissions').first('count')).toBe(0);
+		},
+	);
+
+	it('returns 503 when siteverify is down', async () => {
+		unavailable = true;
+		const response = await submit(report());
+		expect(response.status).toBe(503);
+		expect(await response.json()).toEqual({ error: 'verification_unavailable' });
+	});
+
+	it('returns the original receipt for a verified replay and rejects changed answers', async () => {
+		const body = report({ context: { alpha: 'a', beta: 'b' } });
+		const first = await submit(body);
+		expect(first.status).toBe(201);
+		const replay = await submit({ ...body, message: 'Example feedback', context: { beta: 'b', alpha: 'a' }, turnstileToken: 'fresh-token' });
+		expect(replay.status).toBe(200);
+		expect(await replay.json()).toEqual(await first.json());
+		const conflict = await submit({ ...body, message: 'Changed feedback' });
+		expect(conflict.status).toBe(409);
+		expect(await conflict.json()).toEqual({ error: 'request_id_conflict' });
+		expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM deliveries').first('count')).toBe(2);
+	});
+
+	it('returns one receipt for two concurrent submissions', async () => {
+		const body = report();
+		const responses = await Promise.all([submit(body), submit(body)]);
+		expect(responses.map(response => response.status).sort()).toEqual([200, 201]);
+		expect(await responses[0].json()).toEqual(await responses[1].json());
+		expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM deliveries').first('count')).toBe(2);
+	});
+
+	it('rejects a stale form but replays an accepted report after a revision bump', async () => {
+		const body = report({ pageUrl: ORIGIN + '/feedback?type=bug' });
+		const first = await submit(body);
+		expect(first.status).toBe(201);
+		const site = getSites(env).get('example')!;
+		const revised: SiteConfig = { ...site, revision: 2, pageUrl: 'off' };
+		const testEnv = { ...env, SITES: JSON.stringify([revised]), SUBMIT_LIMITER: undefined };
+		const replay = await direct(body, testEnv);
+		expect(replay.status).toBe(200);
+		expect(await replay.json()).toEqual(await first.json());
+		const stale = await direct({ ...body, requestId: crypto.randomUUID() }, testEnv);
+		expect(stale.status).toBe(409);
+		expect(await stale.json()).toEqual({ error: 'form_changed' });
+	});
+
+	it.each([
+		[{ message: '   ' }, { error: 'message_required' }],
+		[{ category: 'general', message: '' }, { error: 'empty' }],
+		[{ rating: { kind: 'thumbs', value: 'up' } }, { error: 'invalid_field', field: 'rating' }],
+		[{ category: 'general', system: { language: 'en' } }, { error: 'invalid_field', field: 'system' }],
+		[{ extra: 1 }, { error: 'invalid_field', field: 'extra' }],
+		[{ pageUrl: 'https://other.example.com/' }, { error: 'invalid_field', field: 'pageUrl' }],
+	])('rejects invalid answers %j', async (overrides, error) => {
+		const response = await submit(report(overrides));
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual(error);
+	});
+
+	it('rejects a page URL when the mode is off', async () => {
+		const response = await submit(report({ pageUrl: ORIGIN + '/' }), 'other');
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: 'invalid_field', field: 'pageUrl' });
+	});
+
+	it('caps the declared and actual body size before verification', async () => {
+		const oversized = [post('{}', 'example', ORIGIN, { 'content-length': '16385' }), post(JSON.stringify(report({ message: 'é'.repeat(8192) })))];
+		for (const request of oversized) {
+			const response = await exports.default.fetch(request);
+			expect(response.status).toBe(413);
+			expect(await response.json()).toEqual({ error: 'too_large' });
+		}
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('reports malformed JSON and skips work when rate limited', async () => {
+		const malformed = await exports.default.fetch(post('{'));
+		expect(malformed.status).toBe(400);
+		expect(await malformed.json()).toEqual({ error: 'invalid_json' });
+
+		const limit = vi.fn(async (_key: { key: string }) => ({ success: false }));
+		const ctx = createExecutionContext();
+		const request = post(JSON.stringify(report()));
+		const response = await worker.fetch(request, { ...env, SUBMIT_LIMITER: { limit } }, ctx);
+		expect(response.status).toBe(429);
+		expect(await response.json()).toEqual({ error: 'rate_limited' });
+		const key = limit.mock.calls[0][0].key;
+		const date = new Date().toISOString().slice(0, 10);
+		const bytes = new TextEncoder().encode(`${request.headers.get('CF-Connecting-IP')}:${date}`);
+		const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+		expect(key).toBe('example:' + Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join(''));
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});
