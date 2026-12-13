@@ -2,6 +2,8 @@ import { deliverNow } from './delivery.ts';
 import { isObject, readSecret, type SiteConfig } from './sites.ts';
 
 const MAX_BYTES = 16_384;
+// https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+const TEST_SECRETS = new Set(['1x', '2x', '3x'].map(prefix => prefix + '0'.repeat(31) + 'AA'));
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 type Envelope = {
@@ -83,8 +85,10 @@ async function verify(env: WorkerEnv, site: SiteConfig, token: string, ip: strin
 	} catch {
 		return unavailable();
 	}
-	if (!isObject(result) || result.success !== true || result.action !== 'feedback' ||
-		result.hostname !== new URL(origin).hostname) {
+	if (!isObject(result) || result.success !== true) return json({ error: 'verification_failed' }, 403);
+	// Cloudflare's test secrets always answer with hostname example.com and no action. They pass any visitor anyway,
+	// so skipping these two checks for them only makes local testing possible.
+	if (!TEST_SECRETS.has(secret) && (result.action !== 'feedback' || result.hostname !== new URL(origin).hostname)) {
 		return json({ error: 'verification_failed' }, 403);
 	}
 }
