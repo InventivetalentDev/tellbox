@@ -3,6 +3,13 @@ import type { StoredSubmission } from './delivery.ts';
 
 export type SendResult = { kind: 'ok' } | { kind: 'retry'; code: string; retryAfterMs?: number } | { kind: 'fail'; code: string };
 
+export function viewerLink(env: WorkerEnv, id: string): string | undefined {
+	// Discord rejects embeds with a URL that isn't absolute.
+	const admin = URL.parse(env.ADMIN_URL);
+	return admin?.protocol === 'https:' || admin?.protocol === 'http:'
+		? `${admin.href.replace(/\/$/, '')}/submissions/${id}` : undefined;
+}
+
 export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfig, sub: StoredSubmission, deliveryId: string): Promise<SendResult> {
 	const url = readSecret(env, target.urlSecret);
 	if (!url) return { kind: 'fail', code: 'missing_secret' };
@@ -14,10 +21,7 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 	const ratingText = rating && (rating.kind === 'stars' ? `${rating.value}/5` : rating.value === 1 ? 'Up' : 'Down');
 	const title = `${site.categories.find(category => category.id === sub.category)?.label?.en || sub.category} · ${site.id}`;
 	const timestamp = new Date(sub.created_at).toISOString();
-	// Discord rejects an embed whose URL is not absolute, which would fail every delivery, so skip a bad ADMIN_URL.
-	const admin = URL.parse(env.ADMIN_URL);
-	const link = admin?.protocol === 'https:' || admin?.protocol === 'http:'
-		? `${admin.href.replace(/\/$/, '')}/submissions/${sub.id}` : undefined;
+	const link = viewerLink(env, sub.id);
 	const headers = new Headers({ 'content-type': 'application/json' });
 	let body: string;
 
