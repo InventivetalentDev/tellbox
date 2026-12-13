@@ -150,7 +150,9 @@ type UserAgentData = { brands: { brand: string; version: string }[]; platform: s
 function identifyBrowser() {
 	const data = (navigator as Navigator & { userAgentData?: UserAgentData }).userAgentData;
 	if (data) {
-		const brand = data.brands.find(({ brand }) => !/^notabrand$/i.test(brand.replace(/[^a-z]/gi, '')));
+		// Chromium-based browsers also list "Chromium" and a GREASE brand such as "Not_A Brand"; prefer the product name.
+		const brands = data.brands.filter(({ brand }) => !/^notabrand$/i.test(brand.replace(/[^a-z]/gi, '')));
+		const brand = brands.find(({ brand }) => brand !== 'Chromium') ?? brands[0];
 		return {
 			browser: brand && [brand.brand, brand.version.split('.')[0]].filter(Boolean).join(' '),
 			os: data.platform,

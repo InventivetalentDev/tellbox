@@ -14,7 +14,7 @@
 		"demo": "esbuild src/global.ts --bundle --format=iife --target=es2022 --outfile=demo/widget.js --servedir=demo --serve=localhost:3000",
 		"size": "node scripts/size.mjs",
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run --configLoader native"
+		"test": "vitest run"
 	},
 	"devDependencies": {
 		"esbuild": "0.28.2",

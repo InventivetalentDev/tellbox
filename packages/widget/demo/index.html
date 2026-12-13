@@ -10,14 +10,13 @@
 		body { font: 1rem/1.5 system-ui, sans-serif; margin: 2rem; }
 		tellbox-widget { color-scheme: inherit; }
 	</style>
-	<script src="/widget.js" data-site="example" data-endpoint="http://localhost:8787" defer></script>
+	<script src="/widget.js" data-site="example" data-endpoint="http://localhost:8787" data-privacy-url="https://example.org/privacy" defer></script>
 </head>
 <body>
 	<h1>Tellbox widget demo</h1>
 	<button type="button" onclick="Tellbox.open({ category: 'bug' })">Report a bug</button>
 	<button type="button" onclick="Tellbox.open({ category: 'feature' })">Suggest a feature</button>
 	<button type="button" onclick="Tellbox.open({ category: 'general' })">General feedback</button>
-	<p><a href="https://example.org/privacy" target="_blank" rel="noopener">Example privacy policy</a></p>
 	<label><input type="checkbox" onchange="document.documentElement.style.colorScheme = this.checked ? 'dark' : 'light'"> Dark mode</label>
 </body>
 </html>
