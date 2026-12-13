@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+.dev.vars
+.yarn/install-state.gz
+# Planning notes that name the maintainer's own sites.
+.design-partner/
