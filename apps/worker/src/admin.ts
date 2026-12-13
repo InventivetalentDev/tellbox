@@ -32,7 +32,7 @@ const PAGE_SIZE = 50;
 const adminHeaders = {
 	'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 	'cache-control': 'no-store',
-	'referrer-policy': 'no-referrer',
+	'referrer-policy': 'same-origin',
 	'x-content-type-options': 'nosniff',
 };
 
@@ -171,7 +171,7 @@ async function detail(env: WorkerEnv, id: string): Promise<Response> {
 	const pageUrl = row.page_url ? URL.parse(row.page_url) : null;
 	const pageText = escapeHtml(row.page_url ?? '');
 	const pageLink = pageUrl && (pageUrl.protocol === 'http:' || pageUrl.protocol === 'https:')
-		? `<a href="${escapeHtml(pageUrl.href)}">${pageText}</a>` : pageText;
+		? `<a href="${escapeHtml(pageUrl.href)}" rel="noreferrer">${pageText}</a>` : pageText;
 	const contact = row.contact
 		? `<a href="mailto:${escapeHtml(encodeURIComponent(row.contact).replace('%40', '@'))}">${escapeHtml(row.contact)}</a>` : '';
 

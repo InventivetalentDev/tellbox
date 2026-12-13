@@ -90,7 +90,7 @@ function expectSecurityHeaders(response: Response, type = 'text/html') {
 		"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 	);
 	expect(response.headers.get('cache-control')).toBe('no-store');
-	expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+	expect(response.headers.get('referrer-policy')).toBe('same-origin');
 	expect(response.headers.get('x-content-type-options')).toBe('nosniff');
 }
 
