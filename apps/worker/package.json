@@ -1,5 +1,5 @@
 {
-  "name": "@openfeedback/worker",
+  "name": "@tellbox/worker",
   "private": true,
   "type": "module",
   "scripts": {

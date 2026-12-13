@@ -570,17 +570,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@openfeedback/worker@workspace:apps/worker":
-  version: 0.0.0-use.local
-  resolution: "@openfeedback/worker@workspace:apps/worker"
-  dependencies:
-    "@cloudflare/vitest-plugin": "npm:1.10.1"
-    typescript: "npm:7.0.2"
-    vitest: "npm:5.1.2"
-    wrangler: "npm:4.169.1"
-  languageName: unknown
-  linkType: soft
-
 "@poppinss/colors@npm:^4.1.5":
   version: 4.1.6
   resolution: "@poppinss/colors@npm:4.1.6"
@@ -621,6 +610,17 @@ __metadata:
   checksum: 10c0/a97954773939bf2375fccb54affeedaf2b6531bc8d8c83459637d7245e9fed77ecc2cc5da5cbb99142a7e2df0e316dbfa44e61f1fda6e2a5a160ad5eb3e9dfed
   languageName: node
   linkType: hard
+
+"@tellbox/worker@workspace:apps/worker":
+  version: 0.0.0-use.local
+  resolution: "@tellbox/worker@workspace:apps/worker"
+  dependencies:
+    "@cloudflare/vitest-plugin": "npm:1.10.1"
+    typescript: "npm:7.0.2"
+    vitest: "npm:5.1.2"
+    wrangler: "npm:4.169.1"
+  languageName: unknown
+  linkType: soft
 
 "@types/chai@npm:^5.2.2":
   version: 5.2.3
@@ -1471,12 +1471,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openfeedback@workspace:.":
-  version: 0.0.0-use.local
-  resolution: "openfeedback@workspace:."
-  languageName: unknown
-  linkType: soft
-
 "path-to-regexp@npm:6.3.0":
   version: 6.3.0
   resolution: "path-to-regexp@npm:6.3.0"
@@ -1624,6 +1618,12 @@ __metadata:
   checksum: 10c0/e32426b6256d49d1247b6c0c9b641252d475281a4cbde9e9addba5049c18336747b7bbf2a30a17672f7247557584f8ba2599b14463aa9eaaab402930a1a038d5
   languageName: node
   linkType: hard
+
+"tellbox@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "tellbox@workspace:."
+  languageName: unknown
+  linkType: soft
 
 "tinybench@npm:^6.2.3":
   version: 6.2.5
