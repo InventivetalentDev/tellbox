@@ -24,7 +24,7 @@ function keyPair() {
 
 function sign(claims = {}, key = signingKey) {
 	return new SignJWT({
-		iss: ISSUER, aud: AUDIENCE, exp: Math.floor(Date.now() / 1000) + 3600, ...claims,
+		iss: ISSUER, aud: AUDIENCE, email: 'owner@example.com', exp: Math.floor(Date.now() / 1000) + 3600, ...claims,
 	}).setProtectedHeader({ alg: 'RS256', kid: 'test' }).sign(key);
 }
 
@@ -119,6 +119,13 @@ describe('Admin access', () => {
 	])('rejects a token that is %s', async (_label, claims) => {
 		const url = ORIGIN + '/admin';
 		const response = await exports.default.fetch(url, { headers: { 'Cf-Access-Jwt-Assertion': await sign(claims) } });
+		expect(response.status).toBe(403);
+	});
+
+	it('rejects a service-token assertion without an email claim', async () => {
+		const response = await exports.default.fetch(ORIGIN + '/admin', {
+			headers: { 'Cf-Access-Jwt-Assertion': await sign({ email: undefined, common_name: 'agent.access' }) },
+		});
 		expect(response.status).toBe(403);
 	});
 

@@ -40,7 +40,10 @@ export async function handleAdmin(request: Request, env: WorkerEnv, url: URL): P
 	const path = url.pathname;
 	try {
 		if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return textResponse('Not found', 404);
-		if (!await verifyAccess(request, env)) return textResponse('Forbidden', 403);
+		const identity = await verifyAccess(request, env);
+		// Service tokens (used by agents on /mcp) carry common_name instead of email. The viewer shows
+		// visitors' contact addresses, so only people who signed in with an email may open it.
+		if (!identity || typeof identity.email !== 'string' || !identity.email) return textResponse('Forbidden', 403);
 		if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) return textResponse('Forbidden', 403);
 
 		const match = /^\/admin\/submissions\/([^/]+)(?:\/(status|delete))?$/.exec(path);
