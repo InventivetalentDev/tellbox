@@ -45,42 +45,61 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		return Object.hasOwn(text.errors, code) ? text.errors[code] : text.errors.generic;
 	}
 
-	function button(label: string, pressed: boolean, onClick: () => void, className: string): HTMLButtonElement {
+	function button(label: string, onClick: () => void, className: string, ariaLabel?: string): HTMLButtonElement {
 		const element = document.createElement('button');
 		element.type = 'button';
 		element.className = className;
 		element.textContent = label;
-		element.setAttribute('aria-pressed', String(pressed));
+		if (ariaLabel) element.setAttribute('aria-label', ariaLabel);
 		element.addEventListener('click', onClick);
 		return element;
 	}
 
-	function render() {
-		categories.replaceChildren(...form.categories.map(category => button(
-			category.label?.[lang] ?? text.categories[category.id] ?? category.id,
-			draft.category === category.id,
-			() => { draft = applyCategory(form, draft, category.id); render(); },
-			'chip',
-		)));
+	// Creates the category and rating buttons once per form. `render` only updates them,
+	// so a button keeps keyboard focus after it's pressed.
+	let categoryButtons: { id: string; element: HTMLButtonElement }[] = [];
+	let ratingButtons: { pressed: () => boolean; element: HTMLButtonElement }[] = [];
+	function build() {
+		categoryButtons = form.categories.map(category => ({
+			id: category.id,
+			element: button(
+				category.label?.[lang] ?? text.categories[category.id] ?? category.id,
+				() => { draft = applyCategory(form, draft, category.id); render(); },
+				'chip',
+			),
+		}));
+		categories.replaceChildren(...categoryButtons.map(item => item.element));
 
-		const takesRating = form.rating?.categories.includes(draft.category);
-		rating.hidden = !takesRating;
-		if (takesRating && form.rating?.kind === 'thumbs') {
-			rating.replaceChildren(...(['up', 'down'] as const).map(value => button(
-				value === 'up' ? '👍' : '👎',
-				draft.rating?.kind === 'thumbs' && draft.rating.value === value,
-				() => { draft = { ...draft, rating: { kind: 'thumbs', value } }; render(); },
-				'rating',
-			)));
-			rating.querySelectorAll('button').forEach((item, index) => item.setAttribute('aria-label', index ? text.thumbsDown : text.thumbsUp));
-		} else if (takesRating) {
-			rating.replaceChildren(...([1, 2, 3, 4, 5] as const).map(value => button(
-				'★',
-				draft.rating?.kind === 'stars' && draft.rating.value >= value,
-				() => { draft = { ...draft, rating: { kind: 'stars', value } }; render(); },
-				'rating',
-			)));
+		if (form.rating?.kind === 'thumbs') {
+			ratingButtons = (['up', 'down'] as const).map(value => ({
+				pressed: () => draft.rating?.kind === 'thumbs' && draft.rating.value === value,
+				element: button(
+					value === 'up' ? '👍' : '👎',
+					() => { draft = { ...draft, rating: { kind: 'thumbs', value } }; render(); },
+					'rating',
+					value === 'up' ? text.thumbsUp : text.thumbsDown,
+				),
+			}));
+		} else if (form.rating?.kind === 'stars') {
+			ratingButtons = ([1, 2, 3, 4, 5] as const).map(value => ({
+				pressed: () => draft.rating?.kind === 'stars' && draft.rating.value >= value,
+				element: button(
+					'★',
+					() => { draft = { ...draft, rating: { kind: 'stars', value } }; render(); },
+					'rating',
+					text.star.replace('{n}', String(value)),
+				),
+			}));
+		} else {
+			ratingButtons = [];
 		}
+		rating.replaceChildren(...ratingButtons.map(item => item.element));
+	}
+
+	function render() {
+		for (const item of categoryButtons) item.element.setAttribute('aria-pressed', String(item.id === draft.category));
+		rating.hidden = !form.rating?.categories.includes(draft.category);
+		for (const item of ratingButtons) item.element.setAttribute('aria-pressed', String(item.pressed()));
 
 		const required = form.categories.find(category => category.id === draft.category)?.requiresText;
 		if (messageLabel) messageLabel.textContent = required ? text.message : text.messageOptional;
@@ -113,6 +132,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 			if (error instanceof TellboxError && error.code === 'form_changed') {
 				form = await session.form({ reload: true });
 				draft = applyCategory(form, draft, draft.category);
+				build();
 				render();
 				await session.mountChallenge(challenge);
 			}
@@ -125,6 +145,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 	session.form().then(async loaded => {
 		form = loaded;
 		draft = applyCategory(form, { category: form.defaultCategory });
+		build();
 		render();
 		showStatus('', 'ready');
 		await session.mountChallenge(challenge);
