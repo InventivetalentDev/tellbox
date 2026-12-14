@@ -1,0 +1,5 @@
+---
+// Loads the drop-in widget from the demo Worker, the way a site would.
+import { demo } from '../lib/demo';
+---
+<script is:inline src={`${demo.endpoint}/v1/widget.js`} data-site={demo.site} data-privacy-url="/privacy/" defer></script>

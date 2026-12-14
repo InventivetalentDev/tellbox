@@ -7,3 +7,6 @@ node_modules/
 
 # Widget build output
 dist/
+
+# Astro generated types and dev server state
+.astro/

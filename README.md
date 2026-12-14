@@ -8,6 +8,8 @@ tellbox is a self-hosted feedback widget. Visitors send bug reports, ideas and r
 - **Viewer:** `/admin` lists and triages feedback behind Cloudflare Access.
 - **MCP server:** `/mcp` lets AI agents list, read and close feedback.
 
+Docs and a live demo: [tellbox.dev](https://tellbox.dev).
+
 ## How it works
 
 ```
@@ -18,11 +20,12 @@ your site ── widget.js ──► Worker ──► D1 (submissions, deliverie
                              └──► /mcp    (agents, behind Cloudflare Access)
 ```
 
-The repo is a Yarn workspace with three packages:
+The repo is a Yarn workspace with four packages:
 
 | Path | What it is |
 |---|---|
 | `apps/worker` | The Cloudflare Worker: API, delivery, `/admin`, `/mcp`, D1 migrations. |
+| `apps/site` | The tellbox.dev website. It builds its docs pages from this README. |
 | `packages/core` | `@tellbox/core`, the headless client the widget uses. Use it to build your own form UI. |
 | `packages/widget` | The browser widget. The Worker serves its build at `/v1/widget.js`. |
 
@@ -282,6 +285,8 @@ The Worker doesn't store IP addresses. The rate limiter keys on a daily hash of 
    ```
 
 The example site in `wrangler.jsonc` allows `http://localhost:3000` and uses Turnstile's test site key.
+
+To work on the website instead of the demo page, run `yarn workspace @tellbox/site dev` in the second terminal. It also serves `http://localhost:3000`, and its demos send to the local Worker.
 
 Checks:
 

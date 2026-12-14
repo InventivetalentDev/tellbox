@@ -1,0 +1,29 @@
+---
+// Drop-in widget demo: open buttons, theme presets and the CSS a site would add.
+// Unstyled markup; see src/lib/widget-playground.ts for the data attributes it needs.
+import WidgetScript from './WidgetScript.astro';
+import { presets } from '../lib/widget-playground';
+---
+<WidgetScript />
+<div class="widget-demo" data-widget-demo>
+	<div class="widget-demo__open">
+		<button type="button" data-open="bug">Report a bug</button>
+		<button type="button" data-open="feature">Suggest a feature</button>
+		<button type="button" data-open="general">General feedback</button>
+	</div>
+	<fieldset class="widget-demo__presets">
+		<legend>Theme</legend>
+		{Object.entries(presets).map(([name, preset]) => (
+			<button type="button" data-preset={name} aria-pressed="false">{preset.label}</button>
+		))}
+	</fieldset>
+	<div class="widget-demo__controls">
+		<label>Accent <input type="color" data-accent value="#0758a8"></label>
+		<label>Corner radius <input type="range" data-radius min="0" max="28" value="12"></label>
+	</div>
+	<pre class="widget-demo__css"><code data-css></code></pre>
+</div>
+<script>
+	import { mountPlayground } from '../lib/widget-playground';
+	for (const root of document.querySelectorAll<HTMLElement>('[data-widget-demo]')) mountPlayground(root);
+</script>

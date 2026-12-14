@@ -1,0 +1,34 @@
+---
+// A form built on @tellbox/core from plain page markup.
+// Unstyled markup; see src/lib/core-demo.ts for the data attributes it needs.
+import { demo } from '../lib/demo';
+---
+<div class="core-demo" data-core-demo data-endpoint={demo.endpoint} data-site={demo.site} data-state="loading">
+	<form data-form novalidate>
+		<div class="core-demo__categories" role="group" aria-label="Category" data-categories></div>
+		<div class="core-demo__rating" role="group" aria-label="Rating" data-rating hidden></div>
+		<label class="core-demo__field">
+			<span data-message-label>Message</span>
+			<textarea data-message rows="4"></textarea>
+		</label>
+		<label class="core-demo__field" data-contact hidden>
+			<span>Email (optional)</span>
+			<input type="email" autocomplete="email">
+		</label>
+		<div class="core-demo__challenge" data-challenge></div>
+		<div class="core-demo__actions">
+			<button type="submit" data-send>Send</button>
+			<p class="core-demo__status" role="status" data-status></p>
+		</div>
+	</form>
+	<details class="core-demo__draft">
+		<summary>The draft your components hold</summary>
+		<pre><code data-draft></code></pre>
+	</details>
+</div>
+<script>
+	import { mountCoreDemo } from '../lib/core-demo';
+	for (const root of document.querySelectorAll<HTMLElement>('[data-core-demo]')) {
+		mountCoreDemo(root, { endpoint: root.dataset.endpoint!, site: root.dataset.site! });
+	}
+</script>

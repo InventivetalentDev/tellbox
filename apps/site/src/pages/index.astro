@@ -1,0 +1,97 @@
+---
+import Layout from '../layouts/Layout.astro';
+import CoreDemo from '../components/CoreDemo.astro';
+import WidgetDemo from '../components/WidgetDemo.astro';
+import { features, getSection, render, tagline } from '../lib/readme';
+import { demo } from '../lib/demo';
+
+const steps = [
+	{ href: '/docs/deploy/', title: 'Deploy the Worker', text: 'Create the D1 database, add your Turnstile and target secrets, and deploy.' },
+	{ href: '/docs/add-the-widget-to-a-page/', title: 'Add the widget', text: 'One script tag and a button that calls Tellbox.open().' },
+	{ href: '/docs/configure-a-site/', title: 'Configure your site', text: 'Categories, ratings, retention and where submissions go.' },
+];
+const widgetExample = await render(
+	getSection('add-the-widget-to-a-page').tokens.filter(token => token.type === 'code').slice(0, 1),
+);
+---
+<Layout title="tellbox — Self-hosted feedback" description={tagline}>
+	<section class="hero">
+		<div class="shell hero-grid">
+			<div class="hero-copy">
+				<h1>Feedback on<br class="desktop-break"> <em>your own stack.</em></h1>
+				<p>{tagline}</p>
+				<div class="hero-actions">
+					<a class="button primary" href="/docs/deploy/">Deploy tellbox <span aria-hidden="true">→</span></a>
+					<a href="#demos">Try the demos <span aria-hidden="true">↓</span></a>
+				</div>
+			</div>
+			<figure class="request-flow">
+				<figcaption><span class="flow-light" aria-hidden="true"></span> Feedback request flow</figcaption>
+				<div class="flow-canvas">
+					<div class="flow-entry">
+						<div class="flow-node"><span class="node-label">Browser</span><strong>Your site</strong></div>
+						<span class="flow-arrow" aria-hidden="true">→</span>
+						<div class="flow-node flow-client"><span class="node-label">Drop-in script</span><code>widget.js</code></div>
+					</div>
+					<div class="flow-stem" aria-hidden="true"></div>
+					<div class="flow-worker flow-node"><span class="node-label">Cloudflare</span><strong>Worker</strong></div>
+					<div class="flow-outlets">
+						<div class="flow-node"><span class="node-label">Storage</span><strong>D1</strong></div>
+						<div class="flow-node"><span class="node-label">Delivery</span><strong>Discord / Slack<br>ntfy / webhook</strong></div>
+						<div class="flow-node"><span class="node-label">Triage</span><code>/admin<br>/mcp</code></div>
+					</div>
+				</div>
+			</figure>
+		</div>
+		<div class="shell install">
+			<div>
+				<h2>Add the widget</h2>
+				<a href="/docs/add-the-widget-to-a-page/">Integration guide <span aria-hidden="true">↗</span></a>
+			</div>
+			<Fragment set:html={widgetExample} />
+		</div>
+	</section>
+	<section class="shell demo-section" id="demos">
+		<h2>Try tellbox</h2>
+		<p class="demo-note">
+			Both demos send real feedback to a tellbox Worker.
+			{demo.site === 'demo' ? 'Demo submissions are deleted after one day and aren’t forwarded anywhere.' : `This build sends to the “${demo.site}” site at ${demo.endpoint}.`}
+		</p>
+		<div class="demo-grid">
+			<section class="demo-panel" aria-labelledby="widget-heading">
+				<div class="panel-heading">
+					<h3 id="widget-heading">Drop-in widget</h3>
+					<p>Open the dialog or change the theme to see the CSS you can use on your site.</p>
+				</div>
+				<WidgetDemo />
+			</section>
+			<section class="demo-panel" aria-labelledby="core-heading">
+				<div class="panel-heading">
+					<h3 id="core-heading"><code>@tellbox/core</code></h3>
+					<p>Use your own markup and let the headless client handle the feedback flow.</p>
+				</div>
+				<CoreDemo />
+			</section>
+		</div>
+	</section>
+	<section class="shell feature-section">
+		<h2>What’s included</h2>
+		<dl>
+			{features.map(feature => <div><dt>{feature.title}</dt><dd set:html={feature.html} /></div>)}
+		</dl>
+	</section>
+	<section class="shell start-section" aria-labelledby="start-heading">
+		<h2 id="start-heading">Get started</h2>
+		<p>You need a Cloudflare account, Node.js and Yarn 4.</p>
+		<ol class="start-steps">
+			{steps.map(step => (
+				<li>
+					<a href={step.href}>
+						<strong>{step.title}</strong>
+						<span>{step.text}</span>
+					</a>
+				</li>
+			))}
+		</ol>
+	</section>
+</Layout>
