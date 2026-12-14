@@ -22,9 +22,10 @@ let jwk: JWK;
 let signingKey: CryptoKey;
 let token: string;
 
+// Shaped like a service-token assertion: common_name and no email, as agents connect with service tokens.
 function sign(audience = AUDIENCE) {
 	return new SignJWT({
-		iss: ISSUER, aud: audience, exp: Math.floor(Date.now() / 1000) + 3600,
+		iss: ISSUER, aud: audience, exp: Math.floor(Date.now() / 1000) + 3600, common_name: 'agent.access',
 	}).setProtectedHeader({ alg: 'RS256', kid: 'test' }).sign(signingKey);
 }
 
