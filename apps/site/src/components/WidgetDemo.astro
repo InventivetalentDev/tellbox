@@ -6,11 +6,14 @@ import { presets } from '../lib/widget-playground';
 ---
 <WidgetScript />
 <div class="widget-demo" data-widget-demo>
-	<figure class="widget-demo__preview">
-		<!-- Visual only, so it's inert: keyboard and screen reader users try the real widget below. -->
-		<iframe src="/widget-preview/" title="Live preview of the widget" inert loading="lazy" data-preview></iframe>
-		<figcaption>Live preview. It follows the theme you choose.</figcaption>
-	</figure>
+	<div class="widget-demo__try">
+		<p>Open the widget on this page:</p>
+		<div class="widget-demo__open">
+			<button type="button" data-open="bug">Report a bug</button>
+			<button type="button" data-open="feature">Suggest a feature</button>
+			<button type="button" data-open="general">General feedback</button>
+		</div>
+	</div>
 	<fieldset class="widget-demo__presets">
 		<legend>Theme</legend>
 		{Object.entries(presets).map(([name, preset]) => (
@@ -21,15 +24,15 @@ import { presets } from '../lib/widget-playground';
 		<label>Accent <input type="color" data-accent value="#0758a8"></label>
 		<label>Corner radius <input type="range" data-radius min="0" max="28" value="12"></label>
 	</div>
-	<div class="widget-demo__try">
-		<p>Try the real widget on this page:</p>
-		<div class="widget-demo__open">
-			<button type="button" data-open="bug">Report a bug</button>
-			<button type="button" data-open="feature">Suggest a feature</button>
-			<button type="button" data-open="general">General feedback</button>
-		</div>
-	</div>
-	<pre class="widget-demo__css"><code data-css></code></pre>
+	<figure class="widget-demo__preview">
+		<figcaption><span class="widget-demo__live" aria-hidden="true"></span> Live preview · read-only</figcaption>
+		<!-- Visual only, so it's inert: keyboard and screen reader users open the real widget above. -->
+		<iframe src="/widget-preview/" title="Live preview of the widget" inert loading="lazy" data-preview></iframe>
+	</figure>
+	<details class="widget-demo__css">
+		<summary>Show the CSS for this theme</summary>
+		<pre><code data-css></code></pre>
+	</details>
 </div>
 <script>
 	import { mountPlayground } from '../lib/widget-playground';

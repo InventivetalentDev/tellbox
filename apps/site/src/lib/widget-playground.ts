@@ -5,7 +5,7 @@
 // - `input[data-accent]` (type color) and `input[data-radius]` (type range, px) adjust the current preset.
 // - `[data-css]` shows the CSS a site would add for the current look.
 // - `iframe[data-preview]`, optional, shows /widget-preview/ and gets the same CSS in its `#tellbox-theme`.
-//   The frame grows to the height of the dialog's content, which the preview page reports.
+//   The preview page sizes the frame to the dialog's content itself.
 export type Theme = Record<string, string>;
 
 export const presets: Record<string, { label: string; theme: Theme }> = {
@@ -13,6 +13,7 @@ export const presets: Record<string, { label: string; theme: Theme }> = {
 	midnight: {
 		label: 'Midnight',
 		theme: {
+			'color-scheme': 'dark',
 			'--tellbox-bg': '#0f172a', '--tellbox-fg': '#e2e8f0', '--tellbox-muted': '#94a3b8',
 			'--tellbox-field-bg': '#1e293b', '--tellbox-border': '#64748b',
 			'--tellbox-accent': '#f59e0b', '--tellbox-accent-fg': '#111827',
@@ -22,6 +23,7 @@ export const presets: Record<string, { label: string; theme: Theme }> = {
 	paper: {
 		label: 'Paper',
 		theme: {
+			'color-scheme': 'light',
 			'--tellbox-bg': '#fffdf7', '--tellbox-fg': '#1c1917', '--tellbox-muted': '#57534e',
 			'--tellbox-field-bg': '#ffffff', '--tellbox-border': '#a8a29e',
 			'--tellbox-accent': '#b91c1c', '--tellbox-accent-fg': '#ffffff',
@@ -32,6 +34,7 @@ export const presets: Record<string, { label: string; theme: Theme }> = {
 	material: {
 		label: 'Material dark',
 		theme: {
+			'color-scheme': 'dark',
 			'--tellbox-bg': '#212121', '--tellbox-fg': '#ffffff', '--tellbox-muted': '#bdbdbd',
 			'--tellbox-field-bg': '#2a2a2a', '--tellbox-border': '#8a8a8a',
 			'--tellbox-accent': '#64b5f6', '--tellbox-accent-fg': '#000000',
@@ -102,12 +105,6 @@ export function mountPlayground(root: HTMLElement): void {
 		update();
 	});
 	preview?.addEventListener('load', update);
-	window.addEventListener('message', event => {
-		const height = event.data?.tellboxPreviewHeight;
-		if (!preview || event.origin !== location.origin || event.source !== preview.contentWindow || typeof height !== 'number') return;
-		// The preview page puts .75rem above the dialog; leave the same below it.
-		preview.style.height = `calc(${Math.ceil(height)}px + 1.5rem + 2px)`;
-	});
 	choose('default');
 }
 
