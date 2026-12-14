@@ -26,6 +26,7 @@ const css = `
 	form, fieldset { display: grid; gap: .5rem; }
 	form { margin-top: .75rem; }
 	fieldset { margin: 0; min-width: 0; border: 1px solid var(--tellbox-border, light-dark(#767676, #999)); }
+	fieldset.answers { border: 0; padding: 0; }
 	label { display: block; }
 	textarea, input[type="email"] { display: block; box-sizing: border-box; width: 100%; }
 	textarea { resize: vertical; }
@@ -85,6 +86,7 @@ export class TellboxWidget extends HTMLElement {
 	#code?: string;
 	#status?: HTMLElement;
 	#submit?: HTMLButtonElement;
+	#answers?: HTMLFieldSetElement;
 	#turnstile?: Awaited<ReturnType<typeof loadTurnstile>>;
 	#challenge?: { key: string; id: string };
 	#token?: string;
@@ -178,6 +180,8 @@ export class TellboxWidget extends HTMLElement {
 		const text = this.#text;
 		const draft = this.#draft;
 		const form = element('form');
+		const answers = this.#answers = element('fieldset');
+		answers.className = 'answers';
 		const categories = element('fieldset', undefined, 'categories');
 		categories.append(element('legend', text.categoryLegend));
 		for (const { id, label } of config.categories) {
@@ -194,8 +198,8 @@ export class TellboxWidget extends HTMLElement {
 				this.#body.querySelector<HTMLInputElement>('input[name="category"]:checked')?.focus();
 			});
 		}
-		form.append(categories);
-		if (config.rating?.categories.includes(draft.category)) form.append(this.#renderRating(config.rating.kind));
+		answers.append(categories);
+		if (config.rating?.categories.includes(draft.category)) answers.append(this.#renderRating(config.rating.kind));
 
 		const required = config.categories.find(item => item.id === draft.category)!.requiresText;
 		const message = element('textarea');
@@ -206,7 +210,7 @@ export class TellboxWidget extends HTMLElement {
 		message.addEventListener('input', () => { draft.message = message.value; });
 		const messageLabel = element('label', required ? text.message : text.messageOptional, 'message');
 		messageLabel.append(message);
-		form.append(messageLabel);
+		answers.append(messageLabel);
 
 		if (config.contact) {
 			const contact = element('input');
@@ -220,7 +224,7 @@ export class TellboxWidget extends HTMLElement {
 			label.append(contact);
 			const hint = element('small', text.contactHint);
 			hint.id = 'tellbox-contact-hint';
-			form.append(label, hint);
+			answers.append(label, hint);
 		}
 
 		if (config.systemInfo?.categories.includes(draft.category)) {
@@ -228,7 +232,10 @@ export class TellboxWidget extends HTMLElement {
 			const checkbox = element('input');
 			checkbox.type = 'checkbox';
 			checkbox.checked = draft.includeSystem ?? false;
-			checkbox.addEventListener('change', () => { draft.includeSystem = checkbox.checked; });
+			checkbox.addEventListener('change', () => {
+				draft.includeSystem = checkbox.checked;
+				if (checkbox.checked) draft.system ??= collectSystemInfo();
+			});
 			const label = element('label');
 			label.append(checkbox, ' ', text.system);
 			const details = element('details');
@@ -236,12 +243,12 @@ export class TellboxWidget extends HTMLElement {
 			details.append(element('summary', text.systemPreview), values);
 			details.addEventListener('toggle', () => {
 				if (!details.open) return;
-				values.replaceChildren(...Object.entries(collectSystemInfo()).map(([key, value]) =>
+				values.replaceChildren(...Object.entries(draft.system ??= collectSystemInfo()).map(([key, value]) =>
 					element('li', `${key}: ${typeof value === 'object' ? `${value.width} × ${value.height}` : value}`),
 				));
 			});
 			system.append(label, details);
-			form.append(system);
+			answers.append(system);
 		}
 
 		const privacy = element('p', text.privacy, 'privacy');
@@ -261,7 +268,7 @@ export class TellboxWidget extends HTMLElement {
 		this.#submit = element('button', undefined, 'submit');
 		this.#submit.type = 'submit';
 		this.#updateSubmit();
-		form.append(privacy, slot, this.#status, this.#submit);
+		form.append(answers, privacy, slot, this.#status, this.#submit);
 		form.addEventListener('submit', event => {
 			event.preventDefault();
 			void this.#send(message, required);
@@ -342,6 +349,7 @@ export class TellboxWidget extends HTMLElement {
 	}
 
 	#updateSubmit() {
+		if (this.#answers) this.#answers.disabled = this.#sending;
 		if (!this.#submit) return;
 		this.#submit.disabled = this.#sending;
 		this.#submit.textContent = this.#sending ? this.#text.sending : this.#text.send;
@@ -357,16 +365,18 @@ export class TellboxWidget extends HTMLElement {
 		}
 
 		const form = this.#form!;
-		// Context is captured with the envelope, like the page URL, so a retry of an unchanged draft keeps its request ID.
-		const key = JSON.stringify(draft);
-		if (this.#pending?.key !== key) {
-			const context = typeof this.context === 'function' ? this.context() : this.context;
-			this.#pending = { key, envelope: this.#client!.prepare(form, { ...draft, context: cleanContext({ ...context, ...this.#openContext }) }) };
-		}
 		this.#sending = true;
 		this.#updateSubmit();
 		this.#showError();
+		let prepared = false;
 		try {
+			// Context is captured with the envelope, like the page URL, so a retry of an unchanged draft keeps its request ID.
+			const key = JSON.stringify({ ...draft, system: draft.includeSystem ? draft.system : undefined });
+			if (this.#pending?.key !== key) {
+				const context = typeof this.context === 'function' ? this.context() : this.context;
+				this.#pending = { key, envelope: this.#client!.prepare(form, { ...draft, context: cleanContext({ ...context, ...this.#openContext }) }) };
+			}
+			prepared = true;
 			let receipt: string;
 			try {
 				await this.#startVerification(form.turnstileSiteKey);
@@ -382,7 +392,7 @@ export class TellboxWidget extends HTMLElement {
 			this.#showError();
 			this.#renderSuccess(receipt);
 		} catch (error) {
-			const code = error instanceof TellboxError ? error.code : 'generic';
+			const code = prepared && error instanceof TellboxError ? error.code : 'generic';
 			if (code === 'form_changed' || code === 'request_id_conflict') this.#pending = undefined;
 			if (code === 'form_changed') await this.#loadForm(true);
 			else this.#showError(code);

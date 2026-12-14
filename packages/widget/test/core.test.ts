@@ -16,7 +16,10 @@ const form: PublicForm = {
 	turnstileSiteKey: 'example-key',
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
 
 describe('createClient', () => {
 	it('gets the form with credentials omitted', async () => {
@@ -58,6 +61,14 @@ describe('createClient', () => {
 		prepared.context = { a: '\u0000'.repeat(200), b: '\u0000'.repeat(200), c: '\u0000'.repeat(200) };
 		await expect(client.send(prepared, 'x'.repeat(2048))).rejects.toMatchObject({ code: 'too_large' });
 		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('prepares a UUIDv4 without crypto.randomUUID', () => {
+		const getRandomValues = vi.fn((bytes: Uint8Array) => bytes.fill(0xff));
+		vi.stubGlobal('crypto', { getRandomValues });
+		const prepared = client.prepare(form, { category: 'bug' });
+		expect(getRandomValues).toHaveBeenCalledWith(expect.any(Uint8Array));
+		expect(prepared.requestId).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff');
 	});
 
 	it('trims text and omits fields the form does not allow', () => {
@@ -113,6 +124,17 @@ describe('pageUrlFor', () => {
 		expect(pageUrlFor('off', url)).toBeUndefined();
 		expect(pageUrlFor('path', url)).toBe('https://example.org/about');
 		expect(pageUrlFor('full', url)).toBe(url.href);
+	});
+
+	it('omits blob URLs even when they have an HTTPS origin', () => {
+		const url = new URL('blob:https://example.org/id');
+		expect(pageUrlFor('path', url)).toBeUndefined();
+		expect(pageUrlFor('full', url)).toBeUndefined();
+	});
+
+	it('strips credentials from full URLs', () => {
+		const url = new URL('https://alice:secret@example.org/about?section=team#contact');
+		expect(pageUrlFor('full', url)).toBe('https://example.org/about?section=team#contact');
 	});
 
 	it('falls back to the path for long full URLs and omits an overlong path in full mode', () => {

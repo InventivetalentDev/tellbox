@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
-import type { Envelope, PublicForm } from '../src/core.ts';
+import { TellboxError, type Envelope, type PublicForm } from '../src/core.ts';
 import { strings } from '../src/strings.ts';
 import { TellboxWidget } from '../src/widget.ts';
 
@@ -106,6 +106,28 @@ describe('TellboxWidget', () => {
 		expect(thumb.checked).toBe(false);
 	});
 
+	it('posts the system values shown in the preview after the viewport changes', async () => {
+		fetch.mockResolvedValueOnce(Response.json({ id: 'receipt' }, { status: 201 }));
+		const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(800);
+		vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600);
+		await widget.open();
+		const details = query<HTMLDetailsElement>('[part="system"] details');
+		details.open = true;
+		details.dispatchEvent(new Event('toggle'));
+		const preview = Array.from(details.querySelectorAll('li'), item => item.textContent);
+		expect(preview).toContain('viewport: 800 × 600');
+
+		width.mockReturnValue(512);
+		query<HTMLInputElement>('[part="system"] input').click();
+		edit('Example feedback');
+		submit();
+		await vi.waitFor(() => expect(query('[part="success"]').textContent).toContain('receipt'));
+		const [posted] = requests();
+		expect(Object.entries(posted.system!).map(([key, value]) =>
+			`${key}: ${typeof value === 'object' ? `${value.width} × ${value.height}` : value}`,
+		)).toEqual(preview);
+	});
+
 	it('lets the user retry a failed form load', async () => {
 		fetch.mockReset().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(Response.json(form));
 		await widget.open({ category: 'general' });
@@ -170,6 +192,32 @@ describe('TellboxWidget', () => {
 		const [first, second] = requests();
 		expect(second.requestId).toBe(first.requestId);
 		expect(second.context).toEqual({ route: 'call-1' });
+	});
+
+	it('keeps the request ID when the unchecked system preview is opened before retry', async () => {
+		fetch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(Response.json({ id: 'receipt' }));
+		await widget.open();
+		edit('Example feedback');
+		submit();
+		await expectStatus(strings.en.errors.network);
+		const details = query<HTMLDetailsElement>('[part="system"] details');
+		details.open = true;
+		details.dispatchEvent(new Event('toggle'));
+		submit();
+		await vi.waitFor(() => expect(query('[part="success"]').textContent).toContain('receipt'));
+		const [first, second] = requests();
+		expect(second.requestId).toBe(first.requestId);
+		expect(second.system).toBeUndefined();
+	});
+
+	it('shows the generic error without posting when the host context callback throws', async () => {
+		widget.context = () => { throw new TellboxError('form_changed'); };
+		await widget.open();
+		edit('Example feedback');
+		submit();
+		await expectStatus(strings.en.errors.generic);
+		expect(requests()).toHaveLength(0);
+		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 
 	it('assigns a new request ID when the user edits a failed draft', async () => {
@@ -253,5 +301,24 @@ describe('TellboxWidget', () => {
 		expect(requests()).toHaveLength(0);
 		nextToken();
 		await vi.waitFor(() => expect(query('[part="success"]').textContent).toContain('receipt-4'));
+	});
+
+	it('locks the answers during a token wait and unlocks them after a failed send', async () => {
+		render.mockImplementationOnce((_container, options) => {
+			challenge = options;
+			return 'widget-id';
+		});
+		fetch.mockRejectedValueOnce(new Error('offline'));
+		await widget.open();
+		edit('Example feedback');
+		submit();
+		expect(query('textarea').closest('fieldset:disabled')).toBeTruthy();
+		await widget.open();
+		expect(query('textarea').closest('fieldset:disabled')).toBeTruthy();
+		expect(requests()).toHaveLength(0);
+
+		nextToken();
+		await expectStatus(strings.en.errors.network);
+		expect(query('textarea').closest('fieldset:disabled')).toBeNull();
 	});
 });

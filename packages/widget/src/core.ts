@@ -51,6 +51,7 @@ export type Draft = {
 	rating?: Rating;
 	contact?: string;
 	includeSystem?: boolean;
+	system?: SystemInfo;
 	context?: Record<string, string>;
 };
 
@@ -61,6 +62,15 @@ export type Client = {
 	prepare(form: PublicForm, draft: Draft): Prepared;
 	send(envelope: Prepared, turnstileToken: string): Promise<{ id: string; replayed: boolean }>;
 };
+
+function requestId(): string {
+	if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+	const bytes = crypto.getRandomValues(new Uint8Array(16));
+	bytes[6] = (bytes[6] & 0x0f) | 0x40;
+	bytes[8] = (bytes[8] & 0x3f) | 0x80;
+	const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export function createClient({ endpoint, site }: { endpoint: string; site: string }): Client {
 	const base = endpoint.replace(/\/$/, '') + '/v1/sites/' + encodeURIComponent(site);
@@ -89,7 +99,7 @@ export function createClient({ endpoint, site }: { endpoint: string; site: strin
 		},
 		prepare(form, draft) {
 			const { category, rating } = draft;
-			const result: Prepared = { requestId: crypto.randomUUID(), formRevision: form.revision, category };
+			const result: Prepared = { requestId: requestId(), formRevision: form.revision, category };
 			const message = draft.message?.trim();
 			const contact = draft.contact?.trim();
 			const pageUrl = pageUrlFor(form.pageUrl, location);
@@ -99,7 +109,7 @@ export function createClient({ endpoint, site }: { endpoint: string; site: strin
 			if (contact && form.contact) result.contact = contact;
 			if (pageUrl !== undefined) result.pageUrl = pageUrl;
 			if (context) result.context = context;
-			if (draft.includeSystem && form.systemInfo?.categories.includes(category)) result.system = collectSystemInfo();
+			if (draft.includeSystem && form.systemInfo?.categories.includes(category)) result.system = draft.system ?? collectSystemInfo();
 			return result;
 		},
 		async send(envelope, turnstileToken) {
@@ -118,10 +128,13 @@ export function createClient({ endpoint, site }: { endpoint: string; site: strin
 }
 
 export function pageUrlFor(mode: PublicForm['pageUrl'], location: Location | URL): string | undefined {
-	if (mode === 'off') return;
+	if (mode === 'off' || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
 	const path = location.origin + location.pathname;
 	if (mode === 'path') return path;
-	if (location.href.length <= 2048) return location.href;
+	const url = new URL(location.href);
+	url.username = '';
+	url.password = '';
+	if (url.href.length <= 2048) return url.href;
 	if (path.length <= 2048) return path;
 }
 
