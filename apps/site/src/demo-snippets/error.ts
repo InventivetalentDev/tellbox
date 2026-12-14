@@ -1,6 +1,6 @@
 // The "Error report" tab's code. The site shows the part between `#region show` and `#endregion`;
 // `yarn check:docs` type-checks the whole file against @tellbox/core.
-import { applyCategory, createSession } from '@tellbox/core';
+import { applyCategory, collectSystemInfo, createSession } from '@tellbox/core';
 
 const session = createSession({ endpoint: 'https://feedback.example.org', site: 'my-site' });
 const challenge = document.querySelector<HTMLElement>('#challenge')!;
@@ -18,6 +18,11 @@ async function report(errorCode: string, whatHappened: string, includeSystem: bo
   await session.mountChallenge(challenge);
   return session.submit(draft, { context: () => ({ error: errorCode }) });
 }
+
+// Shows what "Include system information" would send, before the visitor ticks it.
+function previewSystemInfo(): string {
+  return JSON.stringify(collectSystemInfo(), null, 2);
+}
 // #endregion
 
-export { report };
+export { previewSystemInfo, report };

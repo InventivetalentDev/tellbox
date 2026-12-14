@@ -10,43 +10,47 @@ import { demo } from '../lib/demo';
 
 /** The lines between `// #region show` and `// #endregion`, highlighted like the docs. */
 async function snippet(source: string): Promise<string> {
-	const shown = /\/\/ #region show\n([\s\S]*?)\/\/ #endregion/.exec(source)?.[1];
+	const shown = /\/\/ #region show\r?\n([\s\S]*?)\/\/ #endregion/.exec(source)?.[1];
 	if (!shown) throw new Error('Demo snippet has no #region show');
 	return codeToHtml(shown.trimEnd(), { lang: 'ts', themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: false });
 }
 
 const tabs = [
-	{ id: 'form', label: 'Feedback form', code: await snippet(formCode) },
-	{ id: 'helpful', label: 'Was this helpful?', code: await snippet(helpfulCode) },
-	{ id: 'error', label: 'Error report', code: await snippet(errorCode) },
+	{ id: 'form', label: 'Feedback form', short: 'Form', code: await snippet(formCode) },
+	{ id: 'helpful', label: 'Was this helpful?', short: 'Helpful?', code: await snippet(helpfulCode) },
+	{ id: 'error', label: 'Error report', short: 'Error', code: await snippet(errorCode) },
 ];
 ---
 <div class="core-demo" data-core-demo data-endpoint={demo.endpoint} data-site={demo.site} data-state="loading">
 	<div class="core-demo__tabs" role="tablist" aria-label="Example UIs">
 		{tabs.map((tab, index) => (
 			<button type="button" role="tab" id={`core-tab-${tab.id}`} aria-controls={`core-panel-${tab.id}`}
-				aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? undefined : '-1'}>{tab.label}</button>
+				aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? undefined : '-1'} data-tab={tab.id}
+				aria-label={tab.label}><span class="core-demo__tab-long">{tab.label}</span><span class="core-demo__tab-short">{tab.short}</span></button>
 		))}
 	</div>
 
 	<section class="core-demo__panel" role="tabpanel" id="core-panel-form" aria-labelledby="core-tab-form" data-view="form">
 		<p class="core-demo__intro">A form on a settings page, made of plain buttons, fields and your styles.</p>
-		<form data-form novalidate>
-			<div class="core-demo__categories" role="group" aria-label="Category" data-categories></div>
-			<div class="core-demo__rating" role="group" aria-label="Rating" data-rating hidden></div>
-			<label class="core-demo__field">
-				<span data-message-label>Message</span>
-				<textarea data-message rows="3"></textarea>
-			</label>
-			<label class="core-demo__field" data-contact hidden>
-				<span>Email (optional)</span>
-				<input type="email" autocomplete="email">
-			</label>
-			<div class="core-demo__actions">
-				<button type="submit" class="core-demo__send" data-send>Send</button>
-				<p class="core-demo__status" role="status" data-status></p>
-			</div>
-		</form>
+		<div class="settings-demo">
+			<p class="settings-demo__crumb" aria-hidden="true">Settings <span>›</span> Feedback</p>
+			<form data-form novalidate>
+				<div class="core-demo__categories" role="group" aria-label="Category" data-categories></div>
+				<div class="core-demo__rating" role="group" aria-label="Rating" data-rating hidden></div>
+				<label class="core-demo__field">
+					<span data-message-label>Message</span>
+					<textarea data-message rows="3"></textarea>
+				</label>
+				<label class="core-demo__field" data-contact hidden>
+					<span>Email (optional)</span>
+					<input type="email" autocomplete="email">
+				</label>
+				<div class="core-demo__actions">
+					<button type="submit" class="core-demo__send" data-send>Send</button>
+					<p class="core-demo__status" role="status" data-status></p>
+				</div>
+			</form>
+		</div>
 		<details class="core-demo__code"><summary>Show the code</summary><Fragment set:html={tabs[0].code} /></details>
 	</section>
 
@@ -58,8 +62,8 @@ const tabs = [
 				<div class="helpful-demo__question">
 					<p id="helpful-question">Was this page helpful?</p>
 					<div role="group" aria-labelledby="helpful-question">
-						<button type="button" data-thumb="up" aria-pressed="false">👍 Yes</button>
-						<button type="button" data-thumb="down" aria-pressed="false">👎 No</button>
+						<button type="button" data-thumb="up" aria-pressed="false" disabled>👍 Yes</button>
+						<button type="button" data-thumb="down" aria-pressed="false" disabled>👎 No</button>
 					</div>
 				</div>
 				<div class="helpful-demo__more" data-more hidden>
@@ -79,15 +83,16 @@ const tabs = [
 		<p class="core-demo__intro">An error your app already shows, with a link to report it. The error code goes along as context.</p>
 		<div class="error-demo">
 			<p class="error-demo__message"><strong>Your settings couldn’t be saved.</strong> Error code <code>settings_save_failed</code>.</p>
-			<button type="button" class="error-demo__report" data-report aria-expanded="false" aria-controls="error-demo-form">Report this problem</button>
+			<button type="button" class="error-demo__report" data-report aria-expanded="false" aria-controls="error-demo-form" disabled>Report this problem</button>
 			<form class="error-demo__form" id="error-demo-form" data-error-form novalidate hidden>
 				<label class="core-demo__field">
 					<span>What were you doing?</span>
 					<textarea data-message rows="3"></textarea>
 				</label>
-				<label class="error-demo__system" data-system hidden>
-					<input type="checkbox" data-include-system> Include system information
-				</label>
+				<div class="error-demo__system" data-system hidden>
+					<label><input type="checkbox" data-include-system> Include system information</label>
+					<details data-system-preview><summary>Preview system information</summary><pre></pre></details>
+				</div>
 				<button type="submit" class="core-demo__send">Send report</button>
 			</form>
 			<p class="core-demo__status" role="status" data-status></p>

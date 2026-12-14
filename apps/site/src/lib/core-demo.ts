@@ -9,14 +9,17 @@
 // - `[data-view="helpful"]`: `[data-thumb="up|down"]` buttons, `[data-more]` with `input[data-comment]`,
 //   and `form[data-helpful-form]`.
 // - `[data-view="error"]`: `[data-report]` toggles `form[data-error-form]`, which has `textarea[data-message]`
-//   and `[data-system]` wrapping `input[data-include-system]`.
+//   and `[data-system]` wrapping `input[data-include-system]` and `details[data-system-preview]` with a `pre`.
 // - Each view has a `[data-status]`. `[data-challenge]` is where Turnstile renders when it needs the visitor.
-// - `ol[data-log]` gets one item per call.
-// `root` gets `data-state` = loading | ready | sending | sent | failed.
-import { applyCategory, checkDraft, createSession, strings, TellboxError } from '@tellbox/core';
+// - `ol[data-log]` gets one item per call, tagged with the example that made it.
+// `root` gets `data-state` = loading | ready | sending | sent | failed, and `data-tab` = the selected view.
+import { applyCategory, checkDraft, collectSystemInfo, createSession, strings, TellboxError } from '@tellbox/core';
 import type { Draft, PublicForm } from '@tellbox/core';
 
+type ViewId = 'form' | 'helpful' | 'error';
+
 type View = {
+	id: ViewId;
 	/** Builds or rebuilds the view for a newly loaded form, keeping what the visitor entered. */
 	setup(form: PublicForm): void;
 	status: HTMLElement;
@@ -25,12 +28,15 @@ type View = {
 const lang = 'en';
 const text = strings[lang];
 const LOG_LIMIT = 6;
+const viewLabels: Record<ViewId | 'shared', string> = { form: 'Form', helpful: 'Helpful?', error: 'Error', shared: 'Shared' };
 
 export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint: string; site: string }): void {
 	const challenge = root.querySelector<HTMLElement>('[data-challenge]')!;
 	const logList = root.querySelector<HTMLOListElement>('[data-log]')!;
 	let form: PublicForm | undefined;
-	let reloadPending = false;
+	// Set when reloading the form failed; the next send loads it again first.
+	let loadPending = false;
+	let loadFailedStatus: HTMLElement | undefined;
 	let sending = false;
 	let activeStatus: HTMLElement | undefined;
 
@@ -39,13 +45,17 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		onVerificationError: () => { if (activeStatus) showStatus(activeStatus, text.errors.verification_failed, 'failed'); },
 	});
 
-	/** Adds a log line for a call; the returned function fills in its result. */
-	function log(call: string, result?: string): (result: string) => void {
+	/** Adds a log line for a call made by one example, or `shared` by all; the returned function fills in its result. */
+	function log(view: ViewId | 'shared', call: string, result?: string): (result: string) => void {
 		const item = document.createElement('li');
+		item.dataset.view = view;
+		const tag = document.createElement('span');
+		tag.className = 'core-demo__log-tag';
+		tag.textContent = viewLabels[view];
 		const code = document.createElement('code');
 		code.textContent = call;
 		const outcome = document.createElement('span');
-		item.append(code, outcome);
+		item.append(tag, code, outcome);
 		const settle = (value: string) => { outcome.textContent = `→ ${value}`; };
 		if (result !== undefined) settle(result);
 		logList.append(item);
@@ -58,9 +68,9 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		return json.length > 90 ? `${json.slice(0, 89)}…}` : json;
 	}
 
-	function logApply(draft: Draft, category: string): Draft {
+	function logApply(view: ViewId, draft: Draft, category: string): Draft {
 		const next = applyCategory(form!, draft, category);
-		log(`applyCategory(form, draft, '${category}')`, brief(next));
+		log(view, `applyCategory(form, draft, '${category}')`, brief(next));
 		return next;
 	}
 
@@ -77,7 +87,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 	let challengeMounted: Promise<void> | undefined;
 	function mountChallenge(): Promise<void> {
 		if (!challengeMounted) {
-			const settle = log('mountChallenge(challenge)');
+			const settle = log('shared', 'mountChallenge(challenge)');
 			challengeMounted = session.mountChallenge(challenge).then(
 				() => settle('Turnstile ready, usually invisible'),
 				error => {
@@ -89,16 +99,26 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		}
 		return challengeMounted;
 	}
+	// Clicks and typing count as using an example; focus alone and opening "Show the code" don't.
 	for (const panel of root.querySelectorAll('[role="tabpanel"]')) {
-		panel.addEventListener('focusin', () => { void mountChallenge().catch(() => {}); });
+		for (const type of ['click', 'input']) {
+			panel.addEventListener(type, event => {
+				if (!form || (event.target as Element).closest('.core-demo__code')) return;
+				void mountChallenge().catch(() => {});
+			});
+		}
 	}
 
 	/** Sends a draft for a view. Resolves with the reference ID, or undefined when it wasn't sent. */
 	async function send(view: View, draft: Draft, context: Record<string, string>): Promise<string | undefined> {
-		if (sending || !form) return;
+		if (!form) return;
+		if (sending) {
+			if (activeStatus !== view.status) view.status.textContent = 'Another example is sending. Try again in a moment.';
+			return;
+		}
 		activeStatus = view.status;
 		const problem = checkDraft(form, draft);
-		log('checkDraft(form, draft)', problem ? `'${problem}'` : 'undefined: ready to send');
+		log(view.id, 'checkDraft(form, draft)', problem ? `'${problem}'` : 'undefined (ready to send)');
 		if (problem) {
 			showStatus(view.status, text.errors[problem], 'failed');
 			return;
@@ -107,12 +127,13 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		showStatus(view.status, text.sending, 'sending');
 		let settle: ((result: string) => void) | undefined;
 		try {
-			if (reloadPending) {
-				await loadForm(true);
-				if (reloadPending) return;
+			if (loadPending) {
+				// The draft was checked against the old form; let the visitor review it against the new one.
+				if (await loadForm(true)) showStatus(view.status, text.errors.form_changed, 'failed');
+				return;
 			}
 			await mountChallenge();
-			settle = log(`submit(${brief(draft)}, { context })`);
+			settle = log(view.id, `submit(${brief(draft)}, { context: ${JSON.stringify(context)} })`);
 			const { id } = await session.submit(draft, { context: () => context });
 			settle(`{ id: '${id.slice(0, 8)}…' }`);
 			showStatus(view.status, `${text.success} ${text.reference}: ${id}`, 'sent');
@@ -129,25 +150,35 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 
 	const views = [formView(), helpfulView(), errorView()];
 
-	async function loadForm(reload = false) {
-		const settle = log(reload ? 'session.form({ reload: true })' : 'session.form()');
+	/** Loads the form and sets up every view for it. Resolves with whether it loaded. */
+	async function loadForm(reload = false): Promise<boolean> {
+		const settle = log('shared', reload ? 'session.form({ reload: true })' : 'session.form()');
 		try {
 			form = await session.form({ reload });
 		} catch (error) {
-			// The next send tries again; until then the old form stays on screen.
-			reloadPending = reload;
 			const code = error instanceof TellboxError ? error.code : 'network';
 			settle(`TellboxError: ${code}`);
-			for (const view of views) showStatus(view.status, `${text.loadFailed} ${errorText(code)}`, 'failed');
-			return;
+			if (reload) {
+				// The next send tries again; until then the old form stays on screen.
+				loadPending = true;
+				loadFailedStatus = activeStatus ?? views[0].status;
+				showStatus(loadFailedStatus, `${text.loadFailed} ${errorText(code)}`, 'failed');
+			} else {
+				showStatus(views[0].status, `${text.loadFailed} Reload the page to try again.`, 'failed');
+			}
+			return false;
 		}
-		reloadPending = false;
+		loadPending = false;
 		settle(`${form.categories.length} categories, revision ${form.revision}`);
+		if (loadFailedStatus) loadFailedStatus.textContent = '';
+		loadFailedStatus = undefined;
+		if (!reload) showStatus(views[0].status, '', 'ready');
 		for (const view of views) view.setup(form);
 		if (reload && challengeMounted) {
 			challengeMounted = undefined;
 			void mountChallenge().catch(() => {});
 		}
+		return true;
 	}
 
 	function button(label: string, onClick: () => void, ariaLabel?: string): HTMLButtonElement {
@@ -169,7 +200,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		const contactInput = contact.querySelector('input')!;
 		const formElement = panel.querySelector<HTMLFormElement>('form[data-form]')!;
 		const sendButton = panel.querySelector<HTMLButtonElement>('[data-send]')!;
-		const view: View = { setup, status: panel.querySelector<HTMLElement>('[data-status]')! };
+		const view: View = { id: 'form', setup, status: panel.querySelector<HTMLElement>('[data-status]')! };
 		let draft: Draft | undefined;
 		// Created once per form; `render` only updates them, so a pressed button keeps keyboard focus.
 		let categoryButtons: { id: string; element: HTMLButtonElement }[] = [];
@@ -186,7 +217,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 			categoryButtons = loaded.categories.map(category => ({
 				id: category.id,
 				element: button(category.label?.[lang] ?? text.categories[category.id] ?? category.id, () => {
-					draft = logApply(draft!, category.id);
+					draft = logApply('form', draft!, category.id);
 					render();
 				}),
 			}));
@@ -211,7 +242,6 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 					: [];
 			rating.replaceChildren(...ratingButtons.map(item => item.element));
 			render();
-			showStatus(view.status, '', 'ready');
 		}
 
 		function render() {
@@ -252,7 +282,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		const more = panel.querySelector<HTMLElement>('[data-more]')!;
 		const comment = panel.querySelector<HTMLInputElement>('input[data-comment]')!;
 		const formElement = panel.querySelector<HTMLFormElement>('form[data-helpful-form]')!;
-		const view: View = { setup, status: panel.querySelector<HTMLElement>('[data-status]')! };
+		const view: View = { id: 'helpful', setup, status: panel.querySelector<HTMLElement>('[data-status]')! };
 		let category: string | undefined;
 		let draft: Draft | undefined;
 
@@ -268,7 +298,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 			thumb.addEventListener('click', () => {
 				if (!form || !category) return;
 				const value = thumb.dataset.thumb as 'up' | 'down';
-				draft = logApply({ category, rating: { kind: 'thumbs', value }, message: comment.value || undefined }, category);
+				draft = logApply('helpful', { category, rating: { kind: 'thumbs', value }, message: comment.value || undefined }, category);
 				for (const other of thumbs) other.setAttribute('aria-pressed', String(other === thumb));
 				more.hidden = false;
 				view.status.textContent = '';
@@ -281,6 +311,8 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 			if (await send(view, draft, { demo: 'core-helpful' })) {
 				draft = undefined;
 				comment.value = '';
+				// The Send button is about to be hidden; keep keyboard focus in the example.
+				thumbs.find(thumb => thumb.getAttribute('aria-pressed') === 'true')?.focus();
 				more.hidden = true;
 				for (const thumb of thumbs) thumb.setAttribute('aria-pressed', 'false');
 			}
@@ -295,23 +327,40 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		const message = formElement.querySelector<HTMLTextAreaElement>('textarea[data-message]')!;
 		const system = formElement.querySelector<HTMLElement>('[data-system]')!;
 		const includeSystem = system.querySelector<HTMLInputElement>('input[data-include-system]')!;
-		const view: View = { setup, status: panel.querySelector<HTMLElement>('[data-status]')! };
+		const preview = system.querySelector<HTMLDetailsElement>('details[data-system-preview]')!;
+		const reportLabel = report.textContent;
+		const view: View = { id: 'error', setup, status: panel.querySelector<HTMLElement>('[data-status]')! };
 		let category = '';
 		let draft: Draft | undefined;
 
 		function setup(loaded: PublicForm) {
 			category = loaded.categories.find(item => item.id === 'bug')?.id ?? loaded.defaultCategory;
 			system.hidden = !loaded.systemInfo?.categories.includes(category);
+			report.disabled = false;
 			if (draft) draft = applyCategory(loaded, draft, category);
+		}
+
+		function setOpen(open: boolean) {
+			formElement.hidden = !open;
+			report.setAttribute('aria-expanded', String(open));
+			report.textContent = open ? 'Hide report form' : reportLabel;
 		}
 
 		report.addEventListener('click', () => {
 			if (!form) return;
-			const open = formElement.hidden;
-			formElement.hidden = !open;
-			report.setAttribute('aria-expanded', String(open));
-			if (open && !draft) draft = logApply({ category, message: message.value || undefined }, category);
+			const open = formElement.hidden !== false;
+			setOpen(open);
+			if (open && !draft) {
+				draft = logApply('error', {
+					category,
+					message: message.value || undefined,
+					includeSystem: includeSystem.checked || undefined,
+				}, category);
+			}
 			view.status.textContent = '';
+		});
+		preview.addEventListener('toggle', () => {
+			if (preview.open) preview.querySelector('pre')!.textContent = JSON.stringify(collectSystemInfo(), null, 2);
 		});
 		message.addEventListener('input', () => { if (draft) draft = { ...draft, message: message.value }; });
 		includeSystem.addEventListener('change', () => { if (draft) draft = { ...draft, includeSystem: includeSystem.checked || undefined }; });
@@ -322,14 +371,17 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 				draft = undefined;
 				message.value = '';
 				includeSystem.checked = false;
-				formElement.hidden = true;
-				report.setAttribute('aria-expanded', 'false');
+				preview.open = false;
+				// The Send button is about to be hidden; keep keyboard focus in the example.
+				report.focus();
+				setOpen(false);
 			}
 		});
 		return view;
 	}
 
 	mountTabs(root);
+	root.dataset.tab = 'form';
 	for (const view of views) showStatus(view.status, '', 'loading');
 	views[0].status.textContent = text.loading;
 	void loadForm();
@@ -345,6 +397,7 @@ function mountTabs(root: HTMLElement) {
 			item.tabIndex = selected ? 0 : -1;
 			root.querySelector<HTMLElement>(`#${item.getAttribute('aria-controls')}`)!.hidden = !selected;
 		}
+		root.dataset.tab = tab.dataset.tab;
 		if (focus) tab.focus();
 	}
 	for (const [index, tab] of tabs.entries()) {

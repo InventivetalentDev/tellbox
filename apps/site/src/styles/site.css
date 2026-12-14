@@ -115,7 +115,6 @@ main section[id] { scroll-margin-top: 1rem; }
 .core-demo form[data-form] { display: flow-root; }
 /* Margins instead of a grid gap, so the empty box Turnstile mounts when no challenge is needed takes no space. */
 .core-demo form[data-form] > * + * { margin-top: .7rem; }
-.core-demo form[data-form] > .core-demo__challenge { margin-top: 0; }
 .core-demo__challenge iframe { margin-top: .7rem; }
 .core-demo[data-state="loading"] form[data-form] > :not(.core-demo__actions),
 .core-demo:has([data-categories]:empty) [data-send],
@@ -271,15 +270,35 @@ main section[id] { scroll-margin-top: 1rem; }
 .error-demo__form { display: grid; gap: .7rem; width: 100%; }
 .error-demo__form[hidden] { display: none; }
 .error-demo__form .core-demo__send { justify-self: start; }
-.error-demo__system { display: flex; align-items: center; gap: .45rem; font-size: .88rem; }
+.error-demo__system { display: grid; gap: .35rem; font-size: .88rem; }
+.error-demo__system label { display: flex; align-items: center; gap: .45rem; }
+.error-demo__system summary { font-size: .84rem; color: var(--accent); cursor: pointer; }
+.error-demo__system pre { margin: .35rem 0 0; font-size: .76rem; overflow-x: auto; }
 .error-demo__system[hidden] { display: none; }
 .error-demo .core-demo__status { margin: 0; }
 
 .core-demo__log { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px dashed var(--line); }
 .core-demo__log h4 { margin: 0 0 .5rem; font-size: .86rem; }
 .core-demo__log ol { margin: 0; padding: 0; list-style: none; display: grid; gap: .3rem; font: .76rem/1.45 var(--mono); }
-.core-demo__log li { display: flex; flex-wrap: wrap; gap: .1rem .5rem; overflow-wrap: anywhere; }
+.core-demo__log li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 0 .5rem; overflow-wrap: anywhere; }
+.core-demo__log li > :not(.core-demo__log-tag) { grid-column: 2; }
 .core-demo__log li code { color: var(--accent); }
 .core-demo__log li span { color: var(--muted); }
 .core-demo .core-demo__send:hover { color: var(--on-accent); background: color-mix(in srgb, var(--accent) 87%, var(--on-accent)); border-color: var(--accent); }
-.core-demo__code .shiki { white-space: pre-wrap; overflow-wrap: anywhere; }
+.core-demo__code .shiki { overflow-x: auto; }
+/* One background for the whole block: Shiki's per-token background would draw strips on the card's tint. */
+.core-demo__code .shiki span { background-color: transparent; }
+.core-demo__tab-short { display: none; }
+@media (max-width: 520px) {
+	.core-demo__tab-long { display: none; }
+	.core-demo__tab-short { display: inline; }
+}
+.settings-demo { border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); overflow: hidden; }
+.settings-demo__crumb { margin: 0; padding: .5rem 1rem; border-bottom: 1px solid var(--line); background: var(--bg); color: var(--muted); font-size: .8rem; font-weight: 650; }
+.settings-demo__crumb span { margin-inline: .3rem; }
+.settings-demo form[data-form] { padding: .9rem 1rem; }
+.core-demo__log-tag { color: var(--muted); }
+.core-demo__log li[data-view]:not([data-view="shared"]) .core-demo__log-tag { color: var(--ink); font-weight: 700; }
+.core-demo[data-tab="form"] .core-demo__log li:not([data-view="form"], [data-view="shared"]),
+.core-demo[data-tab="helpful"] .core-demo__log li:not([data-view="helpful"], [data-view="shared"]),
+.core-demo[data-tab="error"] .core-demo__log li:not([data-view="error"], [data-view="shared"]) { opacity: .5; }
