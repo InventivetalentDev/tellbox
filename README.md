@@ -4,7 +4,7 @@ tellbox is a self-hosted feedback widget. Visitors send bug reports, ideas and r
 
 - **Widget:** one script tag, about 7 KB gzipped. It needs no framework and renders in Shadow DOM.
 - **Spam protection:** Cloudflare Turnstile plus a per-visitor rate limit. Most visitors never see a challenge.
-- **Delivery:** retries with backoff, per-target category filters, and escaping so visitor text can't add mentions or links.
+- **Delivery:** retries with backoff, per-target category filters, and escaping so visitor text can't mention people or add formatting.
 - **Viewer:** `/admin` lists and triages feedback behind Cloudflare Access.
 - **MCP server:** `/mcp` lets AI agents list, read and close feedback.
 
@@ -60,7 +60,7 @@ You need a Cloudflare account, Node.js and Yarn 4.
 
 7. Add a route or custom domain for the Worker in `wrangler.jsonc`, for example `feedback.tellbox.dev`. The config turns off `workers.dev` and preview URLs.
 
-8. Build the widget and deploy:
+8. Build the widget and deploy, still in `apps/worker`:
 
    ```sh
    yarn deploy
@@ -89,7 +89,7 @@ Script attributes:
 | `data-theme` | `light`, `dark` or `auto`. |
 | `data-privacy-url` | Link shown under the form. |
 
-To configure it in code instead, leave out `data-site` and call `Tellbox.init()`:
+To configure it in code instead, leave out `data-site` and call `Tellbox.init()`. Here `endpoint` is required:
 
 ```js
 Tellbox.init({
@@ -108,12 +108,12 @@ To match your site's look, set these CSS custom properties on `tellbox-widget`: 
 
 ## Configure a site
 
-`SITES` is a JSON array in the `vars` of `wrangler.jsonc`. The Worker validates it on the first request; an invalid entry makes every request fail with a logged `SiteConfigError`. Cloudflare limits each var to 5 KB.
+`SITES` is a JSON array in the `vars` of `wrangler.jsonc`. The Worker validates it on the first request. An invalid entry makes every API request answer 500 and logs which field is wrong. Cloudflare limits each var to 5 KB.
 
 | Field | Meaning |
 |---|---|
 | `id` | Lowercase letters, digits and dashes, up to 64 characters. |
-| `revision` | Positive integer. Increase it when you change the form. A widget with an older form reloads it before sending. |
+| `revision` | Positive integer. Increase it when you change the form. A widget that still has the older form gets `form_changed` when sending; it reloads the form, keeps the draft and asks the visitor to send again. |
 | `allowedOrigins` | Origins that may submit, such as `https://example.org`. |
 | `categories` | `{ "id", "requiresText", "label"? }` entries. `label` maps a language to text. |
 | `defaultCategory` | One of the category IDs. |
@@ -127,7 +127,7 @@ To match your site's look, set these CSS custom properties on `tellbox-widget`: 
 
 ### Targets
 
-Each target names its secrets by name. The values live in Worker secrets.
+Each target needs a unique `id` and names its secrets by name. The values live in Worker secrets.
 
 | `type` | Fields | Notes |
 |---|---|---|
@@ -139,11 +139,11 @@ Each target names its secrets by name. The values live in Worker secrets.
 Every target also accepts:
 
 - `categories`: only send these categories.
-- `payload`: `full` includes the message and page URL; `summary` sends only category and rating. Webhooks default to `summary`, the others to `full`.
+- `payload`: `full` includes the message and page URL, and for webhooks also the context fields. `summary` leaves those out. Webhooks default to `summary`, the others to `full`.
 
 Contact addresses and system information are never sent to targets. You can see them only in `/admin`.
 
-Deliveries that fail with a network error, a timeout, 408, 429 or 5xx are retried after 1 minute, 5 minutes, 30 minutes and 2 hours, or later if the target's `Retry-After` asks for it (capped at 2 hours). Other errors fail at once. Each delivery gets at most 5 attempts.
+Deliveries that fail with a network error, a timeout, 408, 429 or 5xx are retried after 1 minute, 5 minutes, 30 minutes and 2 hours, plus up to 10% random jitter, or later if the target's `Retry-After` asks for it (capped at 2 hours). Other errors fail at once. Each delivery gets at most 5 attempts.
 
 ### Verify webhook signatures
 
@@ -186,20 +186,26 @@ For each submission, D1 holds the category, rating, message and the time it was 
 - the contact email;
 - the page URL, in the site's `pageUrl` mode and without credentials;
 - the site's context fields;
-- the system snapshot, only when the visitor ticks the box. They can preview it first. It includes the viewport, screen size, pixel ratio, color scheme, language, browser, OS and device type.
+- the system snapshot, only when the visitor ticks the box. They can preview it first. It includes the viewport, screen size, pixel ratio, orientation, color scheme, language, browser, OS and device type.
 
 The Worker doesn't store IP addresses. The rate limiter keys on a daily hash of the IP address. Invocation logs are off, because they can contain request details. Submissions and their deliveries are deleted after `retentionDays`.
 
 ## Develop locally
 
 1. Copy `apps/worker/.dev.vars.example` to `apps/worker/.dev.vars`. Set `TURNSTILE_SECRET` to Cloudflare's always-pass test secret, `1x0000000000000000000000000000000AA`.
-2. Start the Worker on port 8787:
+2. Create the local database, in `apps/worker`:
+
+   ```sh
+   yarn wrangler d1 migrations apply tellbox --local
+   ```
+
+3. Start the Worker on port 8787:
 
    ```sh
    yarn workspace @tellbox/worker dev
    ```
 
-3. In a second terminal, start the demo page at `http://localhost:3000`:
+4. In a second terminal, start the demo page at `http://localhost:3000`:
 
    ```sh
    yarn workspace @tellbox/widget demo
