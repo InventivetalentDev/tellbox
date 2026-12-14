@@ -8,17 +8,16 @@
 <p>[Operator name, postal address and contact email]</p>
 
 <h2 id="site">This website</h2>
-<p>tellbox.dev is a static website hosted on Cloudflare. The site itself sets no cookies and loads no analytics or tracking scripts. Cloudflare processes your IP address and request details to deliver the pages and protect them from attacks.</p>
+<p>tellbox.dev is a static website hosted on Cloudflare. It sets no cookies and loads no analytics. Cloudflare processes your IP address and request details to deliver the pages and protect them from attacks. The home page also loads the demo widget script from the demo Worker, which also runs on Cloudflare.</p>
 
 <h2 id="demo">The live demo</h2>
-<p>The demo forms send real submissions to a tellbox Worker on Cloudflare. For each submission it stores the category, rating, message and the time it was sent. It also stores these, only when you provide them:</p>
+<p>The demo forms send real submissions to a tellbox Worker on Cloudflare. For each submission it stores the category, rating, message, the time it was sent, the address of the page you sent it from, and which demo you used. It also stores these, only when you provide them:</p>
 <ul>
 	<li>the email address you enter;</li>
-	<li>the page URL;</li>
 	<li>the system snapshot, only when you tick the box. You can preview it first. It includes the viewport, screen size, pixel ratio, orientation, color scheme, language, browser, OS and device type.</li>
 </ul>
 <p>The Worker doesn't store IP addresses. To limit spam, it counts submissions per visitor with a daily hash of the IP address. Demo submissions are deleted after one day and aren't forwarded anywhere. Please don't enter personal information in the demo.</p>
-<p>The demo uses Cloudflare Turnstile to tell people from bots. Turnstile runs in your browser and sends signals about the browser to Cloudflare.</p>
+<p>The demo uses Cloudflare Turnstile to tell people from bots. Turnstile loads when you open the widget or start using the form. It runs in your browser and sends signals about the browser to Cloudflare. When you send, the Worker passes your IP address to Cloudflare to check the Turnstile result.</p>
 
 <h2 id="tellbox">Sites that use tellbox</h2>
 <p>tellbox is software that each site runs in its own Cloudflare account. When you send feedback on another site, that site's operator decides what is stored and for how long. Their privacy policy applies.</p>

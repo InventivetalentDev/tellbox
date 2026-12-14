@@ -5,7 +5,8 @@ import { Marked, type Token, type Tokens } from 'marked';
 import { codeToHtml } from 'shiki';
 import readme from '../../../../README.md?raw';
 
-export type Section = { slug: string; title: string; tokens: Token[] };
+/** `headingIds` holds the README-wide anchor of each heading in `tokens`, in order. */
+export type Section = { slug: string; title: string; tokens: Token[]; headingIds: string[] };
 /** `html` is the feature's text rendered as inline HTML. */
 export type Feature = { title: string; html: string };
 
@@ -20,7 +21,7 @@ for (const token of tokens) {
 	if (token.type === 'heading' && token.depth === 1) continue;
 	if (token.type === 'heading' && token.depth === 2) {
 		const slug = slugger.slug(token.text);
-		sections.push({ slug, title: token.text, tokens: [] });
+		sections.push({ slug, title: token.text, tokens: [], headingIds: [] });
 		pageOfAnchor.set(slug, slug);
 		continue;
 	}
@@ -29,7 +30,12 @@ for (const token of tokens) {
 		introTokens.push(token);
 		continue;
 	}
-	if (token.type === 'heading') pageOfAnchor.set(slugger.slug(token.text), current.slug);
+	if (token.type === 'heading') {
+		// Slug across the whole README, as GitHub does, so `#example-1` style anchors still match.
+		const id = slugger.slug(token.text);
+		pageOfAnchor.set(id, current.slug);
+		current.headingIds.push(id);
+	}
 	current.tokens.push(token);
 }
 
@@ -63,8 +69,9 @@ export function docsHref(anchor: string): string {
 /**
  * Renders README tokens to HTML. Headings move up one level, so a section's `###` becomes the page's `h2`.
  * Code blocks use Shiki with a light and a dark theme: style `.shiki` with `--shiki-light` and `--shiki-dark`.
+ * `headingIds` gives the headings' ids in order; headings without one get a slug of their text.
  */
-export async function render(source: Token[]): Promise<string> {
+export async function render(source: Token[], headingIds: string[] = []): Promise<string> {
 	const list = structuredClone(source);
 	const highlights: Promise<void>[] = [];
 	marked.walkTokens(list, token => {
@@ -82,12 +89,13 @@ export async function render(source: Token[]): Promise<string> {
 	});
 	await Promise.all(highlights);
 
+	const ids = [...headingIds];
 	const pageSlugger = new GithubSlugger();
 	const renderer = new Marked({
 		renderer: {
 			heading({ tokens: inline, depth, text }) {
 				const level = Math.max(depth - 1, 2);
-				return `<h${level} id="${pageSlugger.slug(text)}">${this.parser.parseInline(inline)}</h${level}>\n`;
+				return `<h${level} id="${ids.shift() ?? pageSlugger.slug(text)}">${this.parser.parseInline(inline)}</h${level}>\n`;
 			},
 		},
 	});
@@ -95,5 +103,6 @@ export async function render(source: Token[]): Promise<string> {
 }
 
 export async function renderSection(slug: string): Promise<string> {
-	return render(getSection(slug).tokens);
+	const section = getSection(slug);
+	return render(section.tokens, section.headingIds);
 }

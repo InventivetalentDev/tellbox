@@ -34,6 +34,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 	});
 	let form: PublicForm;
 	let draft: Draft;
+	let reloadPending = false;
 
 	function showStatus(value: string, state: string) {
 		status.textContent = value;
@@ -116,6 +117,12 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 
 	formElement.addEventListener('submit', async event => {
 		event.preventDefault();
+		if (!form) return;
+		if (reloadPending) {
+			await reloadForm();
+			if (reloadPending) return;
+		}
+		if (!challengeStarted) mountChallenge();
 		const problem = checkDraft(form, draft);
 		if (problem) return showStatus(text.errors[problem], 'failed');
 		send.disabled = true;
@@ -129,25 +136,46 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 			render();
 		} catch (error) {
 			showStatus(errorText(error), 'failed');
-			if (error instanceof TellboxError && error.code === 'form_changed') {
-				form = await session.form({ reload: true });
-				draft = applyCategory(form, draft, draft.category);
-				build();
-				render();
-				await session.mountChallenge(challenge);
-			}
+			if (error instanceof TellboxError && error.code === 'form_changed') await reloadForm();
 		} finally {
 			send.disabled = false;
 		}
 	});
 
+	async function reloadForm() {
+		try {
+			form = await session.form({ reload: true });
+		} catch (error) {
+			// The next send tries again; until then the old form stays on screen.
+			reloadPending = true;
+			return showStatus(`${text.loadFailed} ${errorText(error)}`, 'failed');
+		}
+		reloadPending = false;
+		draft = applyCategory(form, draft, draft.category);
+		build();
+		render();
+		if (challengeStarted) mountChallenge();
+	}
+
+	// Turnstile loads only once the visitor starts using the form, not for every page view.
+	let challengeStarted = false;
+	function mountChallenge() {
+		challengeStarted = true;
+		session.mountChallenge(challenge).catch(() => showStatus(text.errors.verification_unavailable, 'failed'));
+	}
+	formElement.addEventListener('focusin', () => { if (!challengeStarted) mountChallenge(); });
+
 	showStatus(text.loading, 'loading');
-	session.form().then(async loaded => {
+	session.form().then(loaded => {
 		form = loaded;
-		draft = applyCategory(form, { category: form.defaultCategory });
+		// Browsers can restore field contents on reload or back navigation without an input event.
+		draft = applyCategory(form, {
+			category: form.defaultCategory,
+			message: message.value || undefined,
+			contact: contactInput?.value || undefined,
+		});
 		build();
 		render();
 		showStatus('', 'ready');
-		await session.mountChallenge(challenge);
 	}).catch(error => showStatus(`${text.loadFailed} ${errorText(error)}`, 'failed'));
 }

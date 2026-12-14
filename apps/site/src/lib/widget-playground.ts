@@ -30,7 +30,8 @@ export const presets: Record<string, { label: string; theme: Theme }> = {
 	material: {
 		label: 'Material dark',
 		theme: {
-			'--tellbox-bg': '#212121', '--tellbox-fg': '#ffffff', '--tellbox-field-bg': '#2a2a2a',
+			'--tellbox-bg': '#212121', '--tellbox-fg': '#ffffff', '--tellbox-muted': '#bdbdbd',
+			'--tellbox-field-bg': '#2a2a2a', '--tellbox-border': '#8a8a8a',
 			'--tellbox-accent': '#64b5f6', '--tellbox-accent-fg': '#000000',
 			'--tellbox-radius': '4px', '--tellbox-control-radius': '4px',
 		},
