@@ -4,7 +4,7 @@ import { isObject, readSecret, type SiteConfig } from './sites.ts';
 const MAX_BYTES = 16_384;
 // https://developers.cloudflare.com/turnstile/troubleshooting/testing/
 const TEST_SECRETS = new Set(['1x', '2x', '3x'].map(prefix => prefix + '0'.repeat(31) + 'AA'));
-const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 type Envelope = {
 	requestId: string;

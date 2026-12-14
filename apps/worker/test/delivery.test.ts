@@ -75,6 +75,7 @@ describe('Delivery', () => {
 			allowed_mentions: { parse: [] },
 			embeds: [{
 				title: 'Bug · example', description: String.raw`Feedback \<@example\> & details`,
+				url: `https://feedback.example.com/admin/submissions/${submissionId}`,
 				fields: [{ name: 'Rating', value: 'Up' }, { name: 'Page', value: String.raw`https\://example.com/page` }],
 				footer: { text: submissionId }, timestamp: new Date(now).toISOString(),
 			}],
@@ -248,12 +249,24 @@ describe('Delivery', () => {
 		const { text } = slackBody;
 		expect(text).toContain('Feedback &lt;@example&gt; &amp; details');
 		expect(text).toContain('Page: ' + ORIGIN + '/page');
+		expect(text.split('\n').at(-1)).toBe(`Viewer: https://feedback.example.com/admin/submissions/${slack.submissionId}`);
 		const { headers, body } = wireRequest('/ntfy');
 		expect(body).toBe('Feedback <@example> & details\nRating: Up\nPage: ' + ORIGIN + '/page');
 		expect(headers.get('Title')).toBe('bug - example');
 		expect(headers.get('Tags')).toBe('speech_balloon');
 		expect(headers.get('Markdown')).toBe('no');
 		expect(headers.get('Authorization')).toBe('Bearer test-ntfy');
+		expect(headers.get('Click')).toBe(`https://feedback.example.com/admin/submissions/${ntfy.submissionId}`);
+	});
+
+	it.each(['', 'feedback.example.com/admin'])('omits viewer links when ADMIN_URL is %j', async adminUrl => {
+		const discord = await addDelivery();
+		const slack = await addDelivery('slack');
+		const ntfy = await addDelivery('ntfy');
+		await deliverNow({ ...env, ADMIN_URL: adminUrl }, [discord.id, slack.id, ntfy.id]);
+		expect(JSON.parse(wireRequest('/discord').body).embeds[0]).not.toHaveProperty('url');
+		expect(JSON.parse(wireRequest('/slack').body).text.split('\n').at(-1)).toBe(new Date(slack.now).toISOString());
+		expect(wireRequest('/ntfy').headers.has('Click')).toBe(false);
 	});
 
 	it('keeps the ntfy summary body to category and rating', async () => {

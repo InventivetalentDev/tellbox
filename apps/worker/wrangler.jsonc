@@ -39,6 +39,12 @@
 				"turnstile": { "siteKey": "1x00000000000000000000AA", "secret": "TURNSTILE_SECRET" },
 				"targets": [{ "id": "discord", "type": "discord", "urlSecret": "DISCORD_WEBHOOK_URL" }]
 			}
-		]
+		],
+		// Your Cloudflare One team domain, e.g. https://<team>.cloudflareaccess.com. Leave empty to turn /admin off.
+		"ACCESS_TEAM_DOMAIN": "",
+		// The Application Audience (AUD) tag of the Access application that protects /admin.
+		"ACCESS_AUD": "",
+		// Public URL of the viewer, e.g. https://feedback.tellbox.dev/admin. Chat messages link to it when set.
+		"ADMIN_URL": ""
 	}
 }

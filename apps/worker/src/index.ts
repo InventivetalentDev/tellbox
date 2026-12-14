@@ -1,3 +1,4 @@
+import { handleAdmin } from './admin.ts';
 import { purge, sweep } from './delivery.ts';
 import { getSites, publicForm } from './sites.ts';
 import { cors, json, preflight, submit } from './submissions.ts';
@@ -5,6 +6,7 @@ import { cors, json, preflight, submit } from './submissions.ts';
 export default {
 	async fetch(request: Request, env: WorkerEnv, ctx): Promise<Response> {
 		const url = new URL(request.url);
+		if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return handleAdmin(request, env, url);
 		const match = /^\/v1\/sites\/([a-z0-9-]{1,64})\/(form|submissions)$/.exec(url.pathname);
 		if (!match) return new Response('Not found', { status: 404 });
 
