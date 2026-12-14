@@ -117,17 +117,18 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 
 	formElement.addEventListener('submit', async event => {
 		event.preventDefault();
-		if (!form) return;
-		if (reloadPending) {
-			await reloadForm();
-			if (reloadPending) return;
-		}
-		if (!challengeStarted) mountChallenge();
-		const problem = checkDraft(form, draft);
-		if (problem) return showStatus(text.errors[problem], 'failed');
+		if (!form || send.disabled) return;
+		// Disabled from here, so a second click can't send twice while the form reloads.
 		send.disabled = true;
-		showStatus(text.sending, 'sending');
 		try {
+			if (reloadPending) {
+				await reloadForm();
+				if (reloadPending) return;
+			}
+			if (!challengeStarted) mountChallenge();
+			const problem = checkDraft(form, draft);
+			if (problem) return showStatus(text.errors[problem], 'failed');
+			showStatus(text.sending, 'sending');
 			const { id } = await session.submit(draft, { context: () => ({ demo: 'core' }) });
 			showStatus(`${text.success} ${text.reference}: ${id}`, 'sent');
 			draft = applyCategory(form, { category: draft.category }, draft.category);

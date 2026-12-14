@@ -5,10 +5,18 @@ import WidgetDemo from '../components/WidgetDemo.astro';
 import { features, getSection, render, tagline } from '../lib/readme';
 import { demo } from '../lib/demo';
 
-const steps = [
-	{ href: '/docs/deploy/', title: 'Deploy the Worker', text: 'Create the D1 database, add your Turnstile and target secrets, and deploy.' },
-	{ href: '/docs/add-the-widget-to-a-page/', title: 'Add the widget', text: 'One script tag and a button that calls Tellbox.open().' },
-	{ href: '/docs/configure-a-site/', title: 'Configure your site', text: 'Categories, ratings, retention and where submissions go.' },
+// The deploy sub-steps follow the README's Deploy section. Keep them in step with it.
+const deploySteps = [
+	{ title: 'Clone and install', html: 'Clone the repository and run <code>yarn install</code>.' },
+	{ title: 'Create the database', html: 'Create the D1 database, put its ID in <code>wrangler.jsonc</code> and apply the migrations.' },
+	{ title: 'Set up Turnstile', html: 'Create a Turnstile widget in the Cloudflare dashboard and store its secret with <code>wrangler secret put</code>.' },
+	{ title: 'Store target secrets', html: 'Store each Discord, Slack, ntfy or webhook URL as a Worker secret.' },
+	{ title: 'Describe your site', html: 'Write <code>SITES</code> in <code>wrangler.jsonc</code>: origins, categories, retention and targets. <a href="/docs/configure-a-site/">Field reference</a>' },
+	{ title: 'Add a domain and deploy', html: 'Add a route or custom domain for the Worker, then run <code>yarn deploy</code>.' },
+];
+const laterSteps = [
+	{ href: '/docs/add-the-widget-to-a-page/', title: 'Add the widget', text: 'One script tag that points at your Worker, and a button that calls Tellbox.open().' },
+	{ href: '/docs/set-up-admin-and-mcp/', title: 'Triage feedback', text: 'Optional: put /admin and /mcp behind Cloudflare Access to read and close feedback.' },
 ];
 const widgetExample = await render(
 	getSection('add-the-widget-to-a-page').tokens.filter(token => token.type === 'code').slice(0, 1),
@@ -45,7 +53,8 @@ const widgetExample = await render(
 		</div>
 		<div class="shell install">
 			<div>
-				<h2>Add the widget</h2>
+				<h2>Add one script tag</h2>
+				<p>Works after you <a href="#get-started">deploy your own Worker</a>.</p>
 				<a href="/docs/add-the-widget-to-a-page/">Integration guide <span aria-hidden="true">↗</span></a>
 			</div>
 			<Fragment set:html={widgetExample} />
@@ -80,11 +89,23 @@ const widgetExample = await render(
 			{features.map(feature => <div><dt>{feature.title}</dt><dd set:html={feature.html} /></div>)}
 		</dl>
 	</section>
-	<section class="shell start-section" aria-labelledby="start-heading">
+	<section class="shell start-section" id="get-started" aria-labelledby="start-heading">
 		<h2 id="start-heading">Get started</h2>
-		<p>You need a Cloudflare account, Node.js and Yarn 4.</p>
+		<p>tellbox runs in your own Cloudflare account, so you deploy your Worker first. You need a Cloudflare account, Node.js and Yarn 4.</p>
 		<ol class="start-steps">
-			{steps.map(step => (
+			<li class="start-deploy">
+				<div class="start-deploy__head">
+					<strong>Deploy your Worker</strong>
+					<p>Our rough estimate is 30–60 minutes the first time, if you already have a Cloudflare account. It's a guess, not a measured time.</p>
+					<a href="/docs/deploy/">Deploy guide <span aria-hidden="true">→</span></a>
+				</div>
+				<ol class="deploy-steps">
+					{deploySteps.map(step => (
+						<li><strong>{step.title}</strong><span set:html={step.html} /></li>
+					))}
+				</ol>
+			</li>
+			{laterSteps.map(step => (
 				<li>
 					<a href={step.href}>
 						<strong>{step.title}</strong>
