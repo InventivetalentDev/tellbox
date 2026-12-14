@@ -4,6 +4,8 @@
 // - `[data-preset="<name>"]` buttons apply a preset; the active one gets `aria-pressed="true"`.
 // - `input[data-accent]` (type color) and `input[data-radius]` (type range, px) adjust the current preset.
 // - `[data-css]` shows the CSS a site would add for the current look.
+// - `iframe[data-preview]`, optional, shows /widget-preview/ and gets the same CSS in its `#tellbox-theme`.
+//   The frame grows to the height of the dialog's content, which the preview page reports.
 export type Theme = Record<string, string>;
 
 export const presets: Record<string, { label: string; theme: Theme }> = {
@@ -60,6 +62,7 @@ export function mountPlayground(root: HTMLElement): void {
 	const accent = root.querySelector<HTMLInputElement>('input[data-accent]');
 	const radius = root.querySelector<HTMLInputElement>('input[data-radius]');
 	const output = root.querySelector<HTMLElement>('[data-css]');
+	const preview = root.querySelector<HTMLIFrameElement>('iframe[data-preview]');
 	let base: Theme = {};
 	let overrides: Theme = {};
 
@@ -68,6 +71,8 @@ export function mountPlayground(root: HTMLElement): void {
 		const css = themeCss(theme);
 		style.textContent = Object.keys(theme).length ? css : '';
 		if (output) output.textContent = css;
+		const previewStyle = preview?.contentDocument?.getElementById('tellbox-theme');
+		if (previewStyle) previewStyle.textContent = style.textContent;
 	}
 
 	function choose(name: string) {
@@ -95,6 +100,13 @@ export function mountPlayground(root: HTMLElement): void {
 	radius?.addEventListener('input', () => {
 		overrides['--tellbox-radius'] = `${radius.value}px`;
 		update();
+	});
+	preview?.addEventListener('load', update);
+	window.addEventListener('message', event => {
+		const height = event.data?.tellboxPreviewHeight;
+		if (!preview || event.origin !== location.origin || event.source !== preview.contentWindow || typeof height !== 'number') return;
+		// The preview page puts .75rem above the dialog; leave the same below it.
+		preview.style.height = `calc(${Math.ceil(height)}px + 1.5rem + 2px)`;
 	});
 	choose('default');
 }

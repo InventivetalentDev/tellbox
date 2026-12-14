@@ -230,3 +230,9 @@ main section[id] { scroll-margin-top: 1rem; }
 	.agent-prompt { grid-template-columns: minmax(0, 1fr); }
 	.agent-prompt__actions { grid-column: auto; }
 }
+
+.widget-demo__preview { margin: 0 0 1rem; }
+.widget-demo__preview iframe { display: block; width: 100%; height: 38rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--subtle); }
+.widget-demo__preview figcaption { margin-top: .4rem; color: var(--muted); font-size: .84rem; }
+.widget-demo__try { margin-bottom: .85rem; }
+.widget-demo__try p { margin: 0 0 .45rem; font-weight: 680; }

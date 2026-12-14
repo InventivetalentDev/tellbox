@@ -1,16 +1,16 @@
 ---
-// Drop-in widget demo: open buttons, theme presets and the CSS a site would add.
+// Drop-in widget demo: a live preview, theme presets, open buttons and the CSS a site would add.
 // Unstyled markup; see src/lib/widget-playground.ts for the data attributes it needs.
 import WidgetScript from './WidgetScript.astro';
 import { presets } from '../lib/widget-playground';
 ---
 <WidgetScript />
 <div class="widget-demo" data-widget-demo>
-	<div class="widget-demo__open">
-		<button type="button" data-open="bug">Report a bug</button>
-		<button type="button" data-open="feature">Suggest a feature</button>
-		<button type="button" data-open="general">General feedback</button>
-	</div>
+	<figure class="widget-demo__preview">
+		<!-- Visual only, so it's inert: keyboard and screen reader users try the real widget below. -->
+		<iframe src="/widget-preview/" title="Live preview of the widget" inert loading="lazy" data-preview></iframe>
+		<figcaption>Live preview. It follows the theme you choose.</figcaption>
+	</figure>
 	<fieldset class="widget-demo__presets">
 		<legend>Theme</legend>
 		{Object.entries(presets).map(([name, preset]) => (
@@ -20,6 +20,14 @@ import { presets } from '../lib/widget-playground';
 	<div class="widget-demo__controls">
 		<label>Accent <input type="color" data-accent value="#0758a8"></label>
 		<label>Corner radius <input type="range" data-radius min="0" max="28" value="12"></label>
+	</div>
+	<div class="widget-demo__try">
+		<p>Try the real widget on this page:</p>
+		<div class="widget-demo__open">
+			<button type="button" data-open="bug">Report a bug</button>
+			<button type="button" data-open="feature">Suggest a feature</button>
+			<button type="button" data-open="general">General feedback</button>
+		</div>
 	</div>
 	<pre class="widget-demo__css"><code data-css></code></pre>
 </div>
