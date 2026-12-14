@@ -189,13 +189,14 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 	if (message === null && rating === undefined) return json({ error: 'empty' }, 400);
 	if (contact !== null && (!site.contact || contact.length > 254 || !/^[^@]+@[^@]+$/.test(contact))) return invalid('contact');
 	if (body.pageUrl !== undefined && (site.pageUrl === 'off' || !page || page.origin !== origin ||
-		(page.protocol !== 'http:' && page.protocol !== 'https:') ||
-		(site.pageUrl === 'full' && body.pageUrl.length > 2048))) return invalid('pageUrl');
+		(page.protocol !== 'http:' && page.protocol !== 'https:'))) return invalid('pageUrl');
 	if (page) {
 		page.username = '';
 		page.password = '';
 	}
 	const pageUrl = page && (site.pageUrl === 'path' ? page.origin + page.pathname : page.href);
+	// Measured after parsing: percent-encoding can make the stored URL several times longer than the one sent.
+	if (pageUrl && pageUrl.length > 2048) return invalid('pageUrl');
 	if (context && (Object.keys(context).length > 10 || !Object.entries(context).every(([key, value]) =>
 		/^[a-zA-Z0-9_-]{1,32}$/.test(key) && typeof value === 'string' && value.length <= 200,
 	))) return invalid('context');

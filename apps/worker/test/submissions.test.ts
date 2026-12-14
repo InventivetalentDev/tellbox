@@ -223,6 +223,7 @@ describe('Submissions', () => {
 		[{ extra: 1 }, { error: 'invalid_field', field: 'extra' }],
 		[{ pageUrl: 'https://other.example.com/' }, { error: 'invalid_field', field: 'pageUrl' }],
 		[{ pageUrl: 'blob:' + ORIGIN + '/feedback' }, { error: 'invalid_field', field: 'pageUrl' }],
+		[{ pageUrl: ORIGIN + '/' + 'é'.repeat(400) }, { error: 'invalid_field', field: 'pageUrl' }],
 	])('rejects invalid answers %j', async (overrides, error) => {
 		const response = await submit(report(overrides));
 		expect(response.status).toBe(400);
