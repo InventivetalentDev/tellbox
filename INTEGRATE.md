@@ -228,7 +228,7 @@ The widget loads Turnstile on the first open, not on page load.
 
 tellbox has built-in English and German text. `strings.en` and `strings.de` hold the form text and one message per error code.
 
-- For another language with the widget, load the script without `data-site` and pass `translations` to `Tellbox.init()`, including `translations.errors` and `translations.categories`. The widget then uses English for the `label` fields in `SITES`, so name every category in `translations.categories`.
+- For another language with the widget, load the script without `data-site` and pass `translations` to `Tellbox.init()`, including `translations.errors` and `translations.categories`. The widget resolves other languages to English. For each category it shows the English `label` from `SITES` first, then `translations.categories`, then the built-in name. So name every category in `translations.categories`, and leave `label.en` out of that site's `SITES` entry.
 - With `@tellbox/core`, add the error messages to the site's own translations and pass them as the controller's `errors` option, with the same keys: `network`, `rate_limited`, `verification_failed`, `verification_unavailable`, `form_changed`, `message_required`, `empty`, `too_large` and `generic`. Show `generic` for any other code.
 - The `lang` option of `createSession` sets the Turnstile challenge's language and accepts only `en` or `de`.
 - With `@tellbox/core`, labels for custom categories can come from the `label` field in `SITES`, keyed by language.
