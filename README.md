@@ -18,11 +18,12 @@ your site ── widget.js ──► Worker ──► D1 (submissions, deliverie
                              └──► /mcp    (agents, behind Cloudflare Access)
 ```
 
-The repo is a Yarn workspace with two packages:
+The repo is a Yarn workspace with three packages:
 
 | Path | What it is |
 |---|---|
 | `apps/worker` | The Cloudflare Worker: API, delivery, `/admin`, `/mcp`, D1 migrations. |
+| `packages/core` | `@tellbox/core`, the headless client the widget uses. Use it to build your own form UI. |
 | `packages/widget` | The browser widget. The Worker serves its build at `/v1/widget.js`. |
 
 ## Deploy
@@ -104,7 +105,76 @@ Tellbox.init({
 Tellbox.open({ category: 'feature', context: { screen: 'settings' } });
 ```
 
-To match your site's look, set these CSS custom properties on `tellbox-widget`: `--tellbox-accent`, `--tellbox-bg`, `--tellbox-fg`, `--tellbox-muted`, `--tellbox-border`, `--tellbox-radius` and `--tellbox-font`.
+To match your site's look, set CSS custom properties on `tellbox-widget`:
+
+| Property | Styles |
+|---|---|
+| `--tellbox-bg`, `--tellbox-fg` | Dialog background and text. |
+| `--tellbox-muted` | Hints and the privacy line. |
+| `--tellbox-accent`, `--tellbox-accent-fg` | Send and Done buttons, selected choices, links and focus rings; text on the Send and Done buttons. |
+| `--tellbox-border` | Dialog, field, choice and button borders. |
+| `--tellbox-field-bg` | Message and email fields. |
+| `--tellbox-radius`, `--tellbox-control-radius` | Corners of the dialog; of fields, choices and buttons. |
+| `--tellbox-font` | The `font` shorthand for the dialog. |
+
+For example:
+
+```css
+tellbox-widget {
+  --tellbox-bg: #212121;
+  --tellbox-fg: #fff;
+  --tellbox-field-bg: #2a2a2a;
+  --tellbox-accent: #64b5f6;
+  --tellbox-accent-fg: #000;
+  --tellbox-radius: 4px;
+  --tellbox-control-radius: 4px;
+}
+```
+
+## Use your own components
+
+Use `@tellbox/core` to load the form, run Turnstile, and submit feedback from your own UI. Add a `#feedback-challenge` container and a `#feedback-status` status element inside the dialog.
+
+```ts
+import { applyCategory, createSession, strings, TellboxError } from '@tellbox/core';
+
+const lang = 'en';
+const errors = strings[lang].errors;
+const status = document.querySelector<HTMLElement>('#feedback-status')!;
+const challenge = document.querySelector<HTMLElement>('#feedback-challenge')!;
+const session = createSession({
+  endpoint: 'https://feedback.tellbox.dev',
+  site: 'my-site',
+  lang,
+  onVerificationError: () => { status.textContent = errors.verification_failed; },
+});
+
+let form = await session.form();
+let draft = applyCategory(form, { category: form.defaultCategory });
+await session.mountChallenge(challenge);
+
+function selectCategory(category: string) {
+  draft = applyCategory(form, draft, category);
+}
+
+async function send() {
+  status.textContent = '';
+  try {
+    const { id } = await session.submit(draft);
+    status.textContent = `${strings[lang].reference}: ${id}`;
+  } catch (error) {
+    const code = error instanceof TellboxError ? error.code : 'generic';
+    status.textContent = Object.hasOwn(errors, code) ? errors[code] : errors.generic;
+    if (code === 'form_changed') {
+      form = await session.form({ reload: true });
+      selectCategory(draft.category);
+      await session.mountChallenge(challenge);
+    }
+  }
+}
+```
+
+Render your controls from `form` and `draft`. Call `selectCategory` on category changes, update the draft as visitors edit it, and call `send` on submission. To retry, call `submit` again with the same draft so it keeps the request ID. On `form_changed`, reload the form and render it again from the updated configuration and draft.
 
 ## Configure a site
 
@@ -218,9 +288,11 @@ Checks:
 ```sh
 yarn workspace @tellbox/worker typecheck
 yarn workspace @tellbox/worker test
+yarn workspace @tellbox/core typecheck
+yarn workspace @tellbox/core test
 yarn workspace @tellbox/widget typecheck
 yarn workspace @tellbox/widget test
 yarn workspace @tellbox/widget build && yarn workspace @tellbox/widget size
 ```
 
-The Worker tests run in the Workers runtime with a local D1 database. The size check fails when the widget passes 15 KB or its core module passes 3 KB, gzipped.
+The Worker tests run in the Workers runtime with a local D1 database. The gzip limits are 15 KB for the widget and 4 KB for `@tellbox/core`.

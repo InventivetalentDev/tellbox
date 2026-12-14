@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
-import { TellboxError, type Envelope, type PublicForm } from '../src/core.ts';
-import { strings } from '../src/strings.ts';
+import { strings, TellboxError, type Envelope, type PublicForm } from '@tellbox/core';
 import { TellboxWidget } from '../src/widget.ts';
 
 const endpoint = 'https://feedback.example.org';
@@ -104,6 +103,16 @@ describe('TellboxWidget', () => {
 		expect(thumb.checked).toBe(true);
 		thumb.click();
 		expect(thumb.checked).toBe(false);
+	});
+
+	it('keeps an accessible text label for each thumb choice', async () => {
+		await widget.open({ category: 'general' });
+		for (const [value, name] of [['up', strings.en.thumbsUp], ['down', strings.en.thumbsDown]]) {
+			const [label] = query<HTMLInputElement>(`input[value="${value}"]`).labels!;
+			expect(label.textContent?.trim()).toBe(name);
+			expect(label.querySelector('.sr-only')?.textContent).toBe(name);
+			expect(label.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+		}
 	});
 
 	it('posts the system values shown in the preview after the viewport changes', async () => {

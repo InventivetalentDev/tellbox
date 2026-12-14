@@ -1,6 +1,6 @@
 import './widget.ts';
 import type { TellboxWidget } from './widget.ts';
-import type { Strings } from './strings.ts';
+import type { Strings } from '@tellbox/core';
 
 type InitOptions = {
 	site: string;

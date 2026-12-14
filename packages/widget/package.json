@@ -4,17 +4,19 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./core": "./dist/esm/core.js",
 		"./widget": "./dist/esm/widget.js"
 	},
 	"scripts": {
 		"build": "yarn build:iife && yarn build:esm",
 		"build:iife": "esbuild src/global.ts --bundle --minify --format=iife --target=es2022 --outfile=dist/public/v1/widget.js",
-		"build:esm": "esbuild src/core.ts src/widget.ts --bundle --splitting --minify --format=esm --target=es2022 --outdir=dist/esm",
+		"build:esm": "esbuild src/widget.ts --bundle --splitting --minify --format=esm --target=es2022 --outdir=dist/esm",
 		"demo": "esbuild src/global.ts --bundle --format=iife --target=es2022 --outfile=demo/widget.js --servedir=demo --serve=localhost:3000",
 		"size": "node scripts/size.mjs",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
+	},
+	"dependencies": {
+		"@tellbox/core": "workspace:^"
 	},
 	"devDependencies": {
 		"esbuild": "0.28.2",

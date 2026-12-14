@@ -1,6 +1,5 @@
-import { cleanContext, collectSystemInfo, createClient, loadTurnstile, TellboxError } from './core.ts';
-import type { Client, Draft, Envelope, PublicForm, Rating } from './core.ts';
-import { resolveLang, strings, type Strings } from './strings.ts';
+import { applyCategory, checkDraft, collectSystemInfo, createSession, resolveLang, strings, TellboxError } from '@tellbox/core';
+import type { Draft, PublicForm, Rating, Session, Strings } from '@tellbox/core';
 
 const tag = 'tellbox-widget';
 
@@ -9,32 +8,67 @@ const css = `
 	:host([theme="light"]) { color-scheme: light; }
 	:host([theme="dark"]) { color-scheme: dark; }
 	dialog {
+		--_accent: var(--tellbox-accent, light-dark(#0758a8, #a4caff));
+		--_border: var(--tellbox-border, light-dark(#767676, #999));
+		--_control-radius: var(--tellbox-control-radius, .375rem);
 		box-sizing: border-box;
 		width: min(28rem, calc(100% - 1rem));
 		max-height: calc(100% - 1rem);
-		padding: 1rem;
+		padding: 1.25rem;
 		background: var(--tellbox-bg, light-dark(#fff, #202124));
 		color: var(--tellbox-fg, light-dark(#202124, #f1f3f4));
-		border: 1px solid var(--tellbox-border, light-dark(#767676, #999));
+		border: 1px solid var(--_border);
 		border-radius: var(--tellbox-radius, .75rem);
+		box-shadow: 0 .75rem 2.5rem rgb(0 0 0 / .35);
 		font: var(--tellbox-font, 1rem/1.45 system-ui, sans-serif);
 		overflow-wrap: anywhere;
 	}
 	dialog::backdrop { background: rgb(0 0 0 / .55); }
-	header { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
+	header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 	h2 { margin: 0; font-size: 1.25rem; }
-	form, fieldset { display: grid; gap: .5rem; }
-	form { margin-top: .75rem; }
-	fieldset { margin: 0; min-width: 0; border: 1px solid var(--tellbox-border, light-dark(#767676, #999)); }
-	fieldset.answers { border: 0; padding: 0; }
-	label { display: block; }
-	textarea, input[type="email"] { display: block; box-sizing: border-box; width: 100%; }
+	.body { display: grid; gap: .75rem; margin-top: 1rem; }
+	form { display: grid; gap: 1rem; }
+	fieldset { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; min-width: 0; border: 0; }
+	fieldset.answers { display: grid; gap: 1rem; }
+	fieldset.answers:disabled { opacity: .6; }
+	legend, [part="message"], [part="contact"] { font-size: .875rem; font-weight: 600; }
+	legend { padding: 0; margin-bottom: .5rem; }
+	[part="message"], [part="contact"] { display: grid; gap: .375rem; }
+	:is([part="categories"], [part="rating"]) label {
+		display: inline-flex; align-items: center; gap: .375rem;
+		padding: .375rem .75rem; border: 1px solid var(--_border); border-radius: var(--_control-radius);
+		cursor: pointer;
+	}
+	:is([part="categories"], [part="rating"]) label:has(:checked) { border-color: var(--_accent); background: color-mix(in srgb, var(--_accent) 16%, transparent); }
+	button, input, textarea { font: inherit; accent-color: var(--_accent); }
+	textarea, input[type="email"] {
+		display: block; box-sizing: border-box; width: 100%; padding: .5rem .625rem;
+		color: inherit; background: var(--tellbox-field-bg, light-dark(#fff, #2a2b2e));
+		border: 1px solid var(--_border); border-radius: var(--_control-radius);
+		font-size: 1rem; font-weight: 400;
+	}
 	textarea { resize: vertical; }
-	p { margin: .25rem 0; }
+	p { margin: 0; }
+	/* Kept in the page so screen readers announce errors; collapses the form gap while empty. */
+	[part="status"]:empty { margin-top: -1rem; }
+	small, [part="privacy"], [part="system"] { font-size: .875rem; }
 	small, [part="privacy"] { color: var(--tellbox-muted, light-dark(#52565a, #bdc1c6)); }
-	button, input, textarea { font: inherit; accent-color: var(--tellbox-accent, light-dark(#0758a8, #a4caff)); }
-	button { justify-self: start; }
-	:focus-visible { outline: 2px solid var(--tellbox-accent, light-dark(#0758a8, #a4caff)); outline-offset: 2px; }
+	[part="contact"] + small { margin-top: -.625rem; }
+	a { color: var(--_accent); }
+	summary { cursor: pointer; }
+	button {
+		justify-self: start; padding: .5rem 1rem; font-weight: 600; color: inherit; cursor: pointer;
+		background: transparent; border: 1px solid var(--_border); border-radius: var(--_control-radius);
+	}
+	button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 8%, transparent); }
+	button.primary { color: var(--tellbox-accent-fg, light-dark(#fff, #0b1d33)); background: var(--_accent); border-color: var(--_accent); }
+	button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--_accent) 88%, currentColor); }
+	button:disabled { opacity: .6; cursor: default; }
+	[part="close"] { padding: .25rem .5rem; border-color: transparent; }
+	[part="success"] { display: grid; gap: .75rem; }
+	[part="success"] div { display: flex; gap: .5rem; }
+	:focus-visible { outline: 2px solid var(--_accent); outline-offset: 2px; }
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 `;
 
 function element<K extends keyof HTMLElementTagNameMap>(name: K, text?: string, part?: string): HTMLElementTagNameMap[K] {
@@ -69,29 +103,22 @@ export class TellboxWidget extends HTMLElement {
 	#dialog = element('dialog', undefined, 'dialog');
 	#title = element('h2', undefined, 'title');
 	#closeButton = button('', () => this.close(), 'close');
-	#body = element('div');
+	#body = Object.assign(element('div'), { className: 'body' });
 	#container = element('div');
 	#opener?: Element | null;
 	#lang: 'en' | 'de' = 'en';
 	#text = strings.en;
-	#theme: 'light' | 'dark' | 'auto' = 'auto';
-	#client?: Client;
+	#session?: Session;
 	#form?: PublicForm;
 	#loading?: Promise<void>;
 	#requestedCategory?: string;
 	#openContext?: Record<string, unknown>;
 	#draft: Draft = { category: '' };
-	#pending?: { key: string; envelope: Omit<Envelope, 'turnstileToken'> };
 	#sending = false;
 	#code?: string;
 	#status?: HTMLElement;
 	#submit?: HTMLButtonElement;
 	#answers?: HTMLFieldSetElement;
-	#turnstile?: Awaited<ReturnType<typeof loadTurnstile>>;
-	#challenge?: { key: string; id: string };
-	#token?: string;
-	#verificationFailed = false;
-	#tokenWaiter?: { resolve: (token: string) => void; reject: (error: TellboxError) => void };
 
 	constructor() {
 		super();
@@ -118,16 +145,18 @@ export class TellboxWidget extends HTMLElement {
 			this.#lang = resolveLang(this.getAttribute('lang'));
 			const base = strings[this.#lang];
 			this.#text = { ...base, ...this.translations, errors: { ...base.errors, ...this.translations?.errors } };
-			const theme = this.getAttribute('theme');
-			this.#theme = theme === 'light' || theme === 'dark' ? theme : 'auto';
 			this.#title.textContent = this.#text.title;
 			this.#closeButton.textContent = this.#text.close;
 			if (!this.#container.parentNode) this.append(this.#container);
 			this.#dialog.showModal();
 		}
-		this.#client ??= createClient({
+		const theme = this.getAttribute('theme');
+		this.#session ??= createSession({
 			site: this.getAttribute('site') ?? '',
 			endpoint: this.getAttribute('endpoint') ?? location.origin,
+			lang: this.#lang,
+			theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
+			onVerificationError: () => this.#showError('verification_failed'),
 		});
 		if (this.#form) {
 			this.#selectCategory(this.#requestedCategory ?? this.#draft.category);
@@ -153,7 +182,7 @@ export class TellboxWidget extends HTMLElement {
 		this.#status = undefined;
 		this.#body.replaceChildren(element('p', this.#text.loading));
 		try {
-			this.#form = await this.#client!.getForm();
+			this.#form = await this.#session!.form({ reload: changed });
 		} catch {
 			this.#body.replaceChildren(element('p', this.#text.loadFailed), button(this.#text.retry, () => {
 				void this.#loadForm(changed);
@@ -164,15 +193,11 @@ export class TellboxWidget extends HTMLElement {
 		if (!this.#form.contact) delete this.#draft.contact;
 		this.#showError(changed ? 'form_changed' : undefined);
 		this.#renderForm();
-		void this.#startVerification(this.#form.turnstileSiteKey).catch(() => this.#showError('verification_unavailable'));
+		void this.#session!.mountChallenge(this.#container).catch(() => this.#showError('verification_unavailable'));
 	}
 
 	#selectCategory(category?: string) {
-		const form = this.#form!;
-		this.#draft.category = form.categories.some(item => item.id === category) ? category! : form.defaultCategory;
-		const selected = this.#draft.category;
-		if (form.rating?.kind !== this.#draft.rating?.kind || !form.rating?.categories.includes(selected)) delete this.#draft.rating;
-		if (!form.systemInfo?.categories.includes(selected)) delete this.#draft.includeSystem;
+		this.#draft = applyCategory(this.#form!, this.#draft, category);
 	}
 
 	#renderForm() {
@@ -269,11 +294,12 @@ export class TellboxWidget extends HTMLElement {
 		this.#status.setAttribute('aria-live', 'polite');
 		this.#submit = element('button', undefined, 'submit');
 		this.#submit.type = 'submit';
+		this.#submit.className = 'primary';
 		this.#updateSubmit();
 		form.append(answers, privacy, slot, this.#status, this.#submit);
 		form.addEventListener('submit', event => {
 			event.preventDefault();
-			void this.#send(message, required);
+			void this.#send(message);
 		});
 		this.#body.replaceChildren(form);
 		// Set the text after the live region is in the page, so screen readers announce it.
@@ -291,6 +317,22 @@ export class TellboxWidget extends HTMLElement {
 			const { value } = rating;
 			const name = value === 'up' ? text.thumbsUp : value === 'down' ? text.thumbsDown : text.star.replace('{n}', String(value));
 			const { input, label } = radio('rating', String(value), name, this.#draft.rating?.value === value);
+			if (rating.kind === 'thumbs') {
+				const ns = 'http://www.w3.org/2000/svg';
+				const icon = document.createElementNS(ns, 'svg');
+				for (const [attribute, value] of Object.entries({
+					viewBox: '0 0 24 24', width: '1.25em', height: '1.25em', fill: 'none', stroke: 'currentColor',
+					'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+				})) icon.setAttribute(attribute, value);
+				if (value === 'down') icon.style.transform = 'rotate(180deg)';
+				/*! thumbs-up icon from Lucide, ISC License, Copyright (c) Lucide Contributors. https://lucide.dev/license */
+				const thumb = document.createElementNS(ns, 'path');
+				thumb.setAttribute('d', 'M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z M7 10v12');
+				icon.append(thumb);
+				const hidden = element('span', name);
+				hidden.className = 'sr-only';
+				label.lastChild!.replaceWith(icon, hidden);
+			}
 			input.addEventListener('change', () => {
 				if (input.checked) this.#draft.rating = rating;
 			});
@@ -302,44 +344,6 @@ export class TellboxWidget extends HTMLElement {
 			group.append(label);
 		}
 		return group;
-	}
-
-	async #startVerification(key: string) {
-		const turnstile = this.#turnstile ??= await loadTurnstile();
-		if (this.#challenge?.key === key) return;
-		if (this.#challenge) turnstile.remove(this.#challenge.id);
-		this.#token = undefined;
-		this.#verificationFailed = false;
-		const id = turnstile.render(this.#container, {
-			sitekey: key, action: 'feedback', appearance: 'interaction-only', language: this.#lang, theme: this.#theme,
-			callback: token => {
-				this.#token = token;
-				this.#verificationFailed = false;
-				this.#tokenWaiter?.resolve(token);
-			},
-			'error-callback': () => {
-				this.#token = undefined;
-				this.#verificationFailed = true;
-				this.#showError('verification_failed');
-				this.#tokenWaiter?.reject(new TellboxError('verification_failed'));
-			},
-			'expired-callback': () => this.#resetVerification(),
-		});
-		this.#challenge = { key, id };
-	}
-
-	#resetVerification() {
-		this.#token = undefined;
-		this.#verificationFailed = false;
-		if (this.#challenge) this.#turnstile!.reset(this.#challenge.id);
-	}
-
-	#takeToken(): Promise<string> {
-		if (this.#token) return Promise.resolve(this.#token);
-		return new Promise((resolve, reject) => {
-			this.#tokenWaiter = { resolve, reject };
-			if (this.#verificationFailed) this.#resetVerification();
-		});
 	}
 
 	#showError(code?: string) {
@@ -357,45 +361,35 @@ export class TellboxWidget extends HTMLElement {
 		this.#submit.textContent = this.#sending ? this.#text.sending : this.#text.send;
 	}
 
-	async #send(message: HTMLTextAreaElement, required: boolean) {
+	async #send(message: HTMLTextAreaElement) {
 		if (this.#sending) return;
 		const draft = this.#draft;
-		if (!draft.message?.trim() && (required || !draft.rating)) {
-			this.#showError(required ? 'message_required' : 'empty');
+		const problem = checkDraft(this.#form!, draft);
+		if (problem) {
+			this.#showError(problem);
 			message.focus();
 			return;
 		}
 
-		const form = this.#form!;
 		this.#sending = true;
 		this.#updateSubmit();
 		this.#showError();
-		let prepared = false;
+		// A host context callback can throw anything; its errors show as generic, never as a server error code.
+		let readingContext = false;
 		try {
-			// Context is captured with the envelope, like the page URL, so a retry of an unchanged draft keeps its request ID.
-			const key = JSON.stringify({ ...draft, system: draft.includeSystem ? draft.system : undefined });
-			if (this.#pending?.key !== key) {
-				const context = typeof this.context === 'function' ? this.context() : this.context;
-				this.#pending = { key, envelope: this.#client!.prepare(form, { ...draft, context: cleanContext({ ...context, ...this.#openContext }) }) };
-			}
-			prepared = true;
-			let receipt: string;
-			try {
-				await this.#startVerification(form.turnstileSiteKey);
-				const token = await this.#takeToken();
-				const { id } = await this.#client!.send(this.#pending.envelope, token);
-				receipt = id;
-			} finally {
-				this.#tokenWaiter = undefined;
-				this.#resetVerification();
-			}
-			this.#pending = undefined;
+			const { id } = await this.#session!.submit(draft, {
+				context: () => {
+					readingContext = true;
+					const context = typeof this.context === 'function' ? this.context() : this.context;
+					readingContext = false;
+					return { ...context, ...this.#openContext };
+				},
+			});
 			this.#draft = { category: '' };
 			this.#showError();
-			this.#renderSuccess(receipt);
+			this.#renderSuccess(id);
 		} catch (error) {
-			const code = prepared && error instanceof TellboxError ? error.code : 'generic';
-			if (code === 'form_changed' || code === 'request_id_conflict') this.#pending = undefined;
+			const code = !readingContext && error instanceof TellboxError ? error.code : 'generic';
 			if (code === 'form_changed') await this.#loadForm(true);
 			else this.#showError(code);
 		} finally {
@@ -415,7 +409,10 @@ export class TellboxWidget extends HTMLElement {
 			copy.textContent = text.copied;
 		});
 		const done = button(text.done, () => this.close());
-		view.append(element('p', text.success), element('p', `${text.reference}: ${id}`), copy, ' ', done);
+		done.className = 'primary';
+		const actions = element('div');
+		actions.append(copy, done);
+		view.append(element('p', text.success), element('p', `${text.reference}: ${id}`), actions);
 		this.#body.replaceChildren(view);
 		done.focus();
 	}
