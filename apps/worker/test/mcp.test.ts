@@ -102,6 +102,25 @@ describe('MCP access', () => {
 		expect(response.status).toBe(403);
 		expect(await response.text()).toBe('Forbidden');
 	});
+
+	it.each([
+		['another origin', 'https://other.example.com', 403],
+		['the same origin', ENDPOINT.origin, 200],
+	])('answers %s in the Origin header with %i', async (_, origin, status) => {
+		const response = await exports.default.fetch(ENDPOINT, {
+			method: 'POST',
+			headers: {
+				[ASSERTION]: token, Origin: origin,
+				'content-type': 'application/json', accept: 'application/json, text/event-stream',
+			},
+			body: JSON.stringify({
+				jsonrpc: '2.0', id: 1, method: 'initialize',
+				params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
+			}),
+		});
+		expect(response.status).toBe(status);
+		await response.body?.cancel();
+	});
 });
 
 describe('MCP tools', () => {

@@ -43,7 +43,7 @@ const submissionId = z.string().regex(UUID);
 const handler = createMcpHandler(() => {
 	const server = new McpServer({ name: 'tellbox', version: '0.1.0' });
 	server.registerTool('list_feedback', {
-		description: 'List feedback newest first with optional filters, delivery counts, and messages capped at 500 characters. Use nextOffset to fetch the next page.',
+		description: 'List feedback newest first with optional filters, delivery counts, and messages capped at 500 characters. Use nextOffset to fetch the next page. After changing statuses, list again from offset 0.',
 		inputSchema: listInput,
 	}, input => listFeedback(env, input));
 	server.registerTool('get_feedback', {
@@ -63,6 +63,9 @@ const handler = createMcpHandler(() => {
 export async function handleMcp(request: Request, env: WorkerEnv, _ctx: ExecutionContext): Promise<Response> {
 	if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return new Response('Not found', { status: 404 });
 	if (!await verifyAccess(request, env)) return new Response('Forbidden', { status: 403 });
+	// Agents send no Origin. A browser page on another site could otherwise reach /mcp with the owner's Access cookie.
+	const origin = request.headers.get('Origin');
+	if (origin !== null && origin !== new URL(request.url).origin) return new Response('Forbidden', { status: 403 });
 	return handler.fetch(request);
 }
 
