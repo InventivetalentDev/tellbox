@@ -172,6 +172,14 @@ describe('Submissions', () => {
 		expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM submissions').first('count')).toBe(0);
 	});
 
+	it('accepts a test-secret result without action or matching hostname, but still requires success', async () => {
+		const testEnv = { ...env, TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' };
+		verification = { success: true, hostname: 'not-this-site.example' };
+		expect((await direct(report(), testEnv)).status).toBe(201);
+		verification = { success: false };
+		expect((await direct(report(), testEnv)).status).toBe(403);
+	});
+
 	it('returns 503 when siteverify is down', async () => {
 		unavailable = true;
 		const response = await submit(report());

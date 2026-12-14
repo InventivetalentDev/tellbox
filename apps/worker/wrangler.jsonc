@@ -5,6 +5,8 @@
 	"compatibility_date": "2026-12-04",
 	"workers_dev": false,
 	"preview_urls": false,
+	// Serves the widget script at /v1/widget.js. `yarn dev` and `yarn deploy` build it first.
+	"assets": { "directory": "../../packages/widget/dist/public" },
 	// Invocation logs can contain visitor request details.
 	"observability": { "enabled": true, "logs": { "invocation_logs": false } },
 	"d1_databases": [
@@ -23,12 +25,16 @@
 				"id": "example",
 				"revision": 1,
 				"allowedOrigins": ["http://localhost:3000"],
-				"categories": [{ "id": "feedback", "requiresText": true }],
-				"defaultCategory": "feedback",
-				"rating": null,
-				"contact": false,
-				"pageUrl": "off",
-				"systemInfo": null,
+				"categories": [
+					{ "id": "bug", "requiresText": true },
+					{ "id": "feature", "requiresText": true },
+					{ "id": "general", "requiresText": false }
+				],
+				"defaultCategory": "general",
+				"rating": { "kind": "thumbs", "categories": ["general"] },
+				"contact": true,
+				"pageUrl": "full",
+				"systemInfo": { "categories": ["bug"] },
 				"retentionDays": 90,
 				"turnstile": { "siteKey": "1x00000000000000000000AA", "secret": "TURNSTILE_SECRET" },
 				"targets": [{ "id": "discord", "type": "discord", "urlSecret": "DISCORD_WEBHOOK_URL" }]
