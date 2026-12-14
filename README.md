@@ -104,7 +104,29 @@ Tellbox.init({
 Tellbox.open({ category: 'feature', context: { screen: 'settings' } });
 ```
 
-To match your site's look, set these CSS custom properties on `tellbox-widget`: `--tellbox-accent`, `--tellbox-bg`, `--tellbox-fg`, `--tellbox-muted`, `--tellbox-border`, `--tellbox-radius` and `--tellbox-font`.
+To match your site's look, set CSS custom properties on `tellbox-widget`:
+
+| Property | Styles |
+|---|---|
+| `--tellbox-bg`, `--tellbox-fg` | Dialog background and text. |
+| `--tellbox-muted` | Hints and the privacy line. |
+| `--tellbox-accent`, `--tellbox-accent-fg` | Send button, selected choices, links and focus rings; text on the Send button. |
+| `--tellbox-border` | Dialog, field, choice and button borders. |
+| `--tellbox-field-bg` | Message and email fields. |
+| `--tellbox-radius`, `--tellbox-control-radius` | Corners of the dialog; of fields, choices and buttons. |
+| `--tellbox-font` | The `font` shorthand for the dialog. |
+
+For example:
+
+```css
+tellbox-widget {
+  --tellbox-bg: #212121;
+  --tellbox-accent: #2196f3;
+  --tellbox-accent-fg: #fff;
+  --tellbox-radius: 4px;
+  --tellbox-control-radius: 4px;
+}
+```
 
 ## Configure a site
 

@@ -9,32 +9,63 @@ const css = `
 	:host([theme="light"]) { color-scheme: light; }
 	:host([theme="dark"]) { color-scheme: dark; }
 	dialog {
+		--_accent: var(--tellbox-accent, light-dark(#0758a8, #a4caff));
+		--_border: var(--tellbox-border, light-dark(#767676, #999));
+		--_control-radius: var(--tellbox-control-radius, .375rem);
 		box-sizing: border-box;
 		width: min(28rem, calc(100% - 1rem));
 		max-height: calc(100% - 1rem);
-		padding: 1rem;
+		padding: 1.25rem;
 		background: var(--tellbox-bg, light-dark(#fff, #202124));
 		color: var(--tellbox-fg, light-dark(#202124, #f1f3f4));
-		border: 1px solid var(--tellbox-border, light-dark(#767676, #999));
+		border: 1px solid var(--_border);
 		border-radius: var(--tellbox-radius, .75rem);
+		box-shadow: 0 .75rem 2.5rem rgb(0 0 0 / .35);
 		font: var(--tellbox-font, 1rem/1.45 system-ui, sans-serif);
 		overflow-wrap: anywhere;
 	}
 	dialog::backdrop { background: rgb(0 0 0 / .55); }
-	header { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
+	header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 	h2 { margin: 0; font-size: 1.25rem; }
-	form, fieldset { display: grid; gap: .5rem; }
-	form { margin-top: .75rem; }
-	fieldset { margin: 0; min-width: 0; border: 1px solid var(--tellbox-border, light-dark(#767676, #999)); }
-	fieldset.answers { border: 0; padding: 0; }
-	label { display: block; }
-	textarea, input[type="email"] { display: block; box-sizing: border-box; width: 100%; }
+	form { display: grid; gap: 1rem; margin-top: 1rem; }
+	fieldset { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; min-width: 0; border: 0; }
+	fieldset.answers { display: grid; gap: 1rem; }
+	legend, [part="message"], [part="contact"] { font-size: .875rem; font-weight: 600; }
+	legend { padding: 0; margin-bottom: .5rem; }
+	[part="message"], [part="contact"] { display: grid; gap: .375rem; }
+	:is([part="categories"], [part="rating"]) label {
+		display: inline-flex; align-items: center; gap: .375rem;
+		padding: .375rem .75rem; border: 1px solid var(--_border); border-radius: var(--_control-radius);
+		cursor: pointer;
+	}
+	:is([part="categories"], [part="rating"]) label:has(:checked) { border-color: var(--_accent); background: color-mix(in srgb, var(--_accent) 16%, transparent); }
+	textarea, input[type="email"] {
+		display: block; box-sizing: border-box; width: 100%; padding: .5rem .625rem;
+		color: inherit; background: var(--tellbox-field-bg, light-dark(#fff, #2a2b2e));
+		border: 1px solid var(--_border); border-radius: var(--_control-radius);
+		font-size: 1rem; font-weight: 400;
+	}
 	textarea { resize: vertical; }
-	p { margin: .25rem 0; }
+	p { margin: 0; }
+	[part="status"]:empty { display: none; }
+	small, [part="privacy"], [part="system"] { font-size: .875rem; }
 	small, [part="privacy"] { color: var(--tellbox-muted, light-dark(#52565a, #bdc1c6)); }
-	button, input, textarea { font: inherit; accent-color: var(--tellbox-accent, light-dark(#0758a8, #a4caff)); }
-	button { justify-self: start; }
-	:focus-visible { outline: 2px solid var(--tellbox-accent, light-dark(#0758a8, #a4caff)); outline-offset: 2px; }
+	[part="contact"] + small { margin-top: -.625rem; }
+	a { color: var(--_accent); }
+	summary { cursor: pointer; }
+	button, input, textarea { font: inherit; accent-color: var(--_accent); }
+	button {
+		justify-self: start; padding: .5rem 1rem; font-weight: 600; color: inherit; cursor: pointer;
+		background: transparent; border: 1px solid var(--_border); border-radius: var(--_control-radius);
+	}
+	button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+	button.primary { color: var(--tellbox-accent-fg, light-dark(#fff, #0b1d33)); background: var(--_accent); border-color: var(--_accent); }
+	button.primary:hover { background: color-mix(in srgb, var(--_accent) 88%, currentColor); }
+	button:disabled { opacity: .6; cursor: default; }
+	[part="close"] { padding: .25rem .5rem; border-color: transparent; }
+	[part="success"] { display: grid; gap: .75rem; margin-top: 1rem; }
+	[part="success"] div { display: flex; gap: .5rem; }
+	:focus-visible { outline: 2px solid var(--_accent); outline-offset: 2px; }
 `;
 
 function element<K extends keyof HTMLElementTagNameMap>(name: K, text?: string, part?: string): HTMLElementTagNameMap[K] {
@@ -269,6 +300,7 @@ export class TellboxWidget extends HTMLElement {
 		this.#status.setAttribute('aria-live', 'polite');
 		this.#submit = element('button', undefined, 'submit');
 		this.#submit.type = 'submit';
+		this.#submit.className = 'primary';
 		this.#updateSubmit();
 		form.append(answers, privacy, slot, this.#status, this.#submit);
 		form.addEventListener('submit', event => {
@@ -415,7 +447,10 @@ export class TellboxWidget extends HTMLElement {
 			copy.textContent = text.copied;
 		});
 		const done = button(text.done, () => this.close());
-		view.append(element('p', text.success), element('p', `${text.reference}: ${id}`), copy, ' ', done);
+		done.className = 'primary';
+		const actions = element('div');
+		actions.append(copy, done);
+		view.append(element('p', text.success), element('p', `${text.reference}: ${id}`), actions);
 		this.#body.replaceChildren(view);
 		done.focus();
 	}
