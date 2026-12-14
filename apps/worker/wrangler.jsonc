@@ -44,7 +44,7 @@
 		"ACCESS_TEAM_DOMAIN": "",
 		// The Application Audience (AUD) tag of the Access application that protects /admin.
 		"ACCESS_AUD": "",
-		// Public URL of the viewer, e.g. https://feedback.example.org/admin. Chat messages link to it when set.
+		// Public URL of the viewer, e.g. https://feedback.tellbox.dev/admin. Chat messages link to it when set.
 		"ADMIN_URL": ""
 	}
 }
