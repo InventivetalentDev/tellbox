@@ -110,7 +110,7 @@ To match your site's look, set CSS custom properties on `tellbox-widget`:
 |---|---|
 | `--tellbox-bg`, `--tellbox-fg` | Dialog background and text. |
 | `--tellbox-muted` | Hints and the privacy line. |
-| `--tellbox-accent`, `--tellbox-accent-fg` | Send button, selected choices, links and focus rings; text on the Send button. |
+| `--tellbox-accent`, `--tellbox-accent-fg` | Send and Done buttons, selected choices, links and focus rings; text on the Send and Done buttons. |
 | `--tellbox-border` | Dialog, field, choice and button borders. |
 | `--tellbox-field-bg` | Message and email fields. |
 | `--tellbox-radius`, `--tellbox-control-radius` | Corners of the dialog; of fields, choices and buttons. |
@@ -121,8 +121,10 @@ For example:
 ```css
 tellbox-widget {
   --tellbox-bg: #212121;
-  --tellbox-accent: #2196f3;
-  --tellbox-accent-fg: #fff;
+  --tellbox-fg: #fff;
+  --tellbox-field-bg: #2a2a2a;
+  --tellbox-accent: #64b5f6;
+  --tellbox-accent-fg: #000;
   --tellbox-radius: 4px;
   --tellbox-control-radius: 4px;
 }

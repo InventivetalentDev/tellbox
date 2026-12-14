@@ -27,9 +27,11 @@ const css = `
 	dialog::backdrop { background: rgb(0 0 0 / .55); }
 	header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 	h2 { margin: 0; font-size: 1.25rem; }
-	form { display: grid; gap: 1rem; margin-top: 1rem; }
+	.body { display: grid; gap: .75rem; margin-top: 1rem; }
+	form { display: grid; gap: 1rem; }
 	fieldset { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; min-width: 0; border: 0; }
 	fieldset.answers { display: grid; gap: 1rem; }
+	fieldset.answers:disabled { opacity: .6; }
 	legend, [part="message"], [part="contact"] { font-size: .875rem; font-weight: 600; }
 	legend { padding: 0; margin-bottom: .5rem; }
 	[part="message"], [part="contact"] { display: grid; gap: .375rem; }
@@ -39,6 +41,7 @@ const css = `
 		cursor: pointer;
 	}
 	:is([part="categories"], [part="rating"]) label:has(:checked) { border-color: var(--_accent); background: color-mix(in srgb, var(--_accent) 16%, transparent); }
+	button, input, textarea { font: inherit; accent-color: var(--_accent); }
 	textarea, input[type="email"] {
 		display: block; box-sizing: border-box; width: 100%; padding: .5rem .625rem;
 		color: inherit; background: var(--tellbox-field-bg, light-dark(#fff, #2a2b2e));
@@ -47,23 +50,23 @@ const css = `
 	}
 	textarea { resize: vertical; }
 	p { margin: 0; }
-	[part="status"]:empty { display: none; }
+	/* Kept in the page so screen readers announce errors; collapses the form gap while empty. */
+	[part="status"]:empty { margin-top: -1rem; }
 	small, [part="privacy"], [part="system"] { font-size: .875rem; }
 	small, [part="privacy"] { color: var(--tellbox-muted, light-dark(#52565a, #bdc1c6)); }
 	[part="contact"] + small { margin-top: -.625rem; }
 	a { color: var(--_accent); }
 	summary { cursor: pointer; }
-	button, input, textarea { font: inherit; accent-color: var(--_accent); }
 	button {
 		justify-self: start; padding: .5rem 1rem; font-weight: 600; color: inherit; cursor: pointer;
 		background: transparent; border: 1px solid var(--_border); border-radius: var(--_control-radius);
 	}
-	button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+	button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 8%, transparent); }
 	button.primary { color: var(--tellbox-accent-fg, light-dark(#fff, #0b1d33)); background: var(--_accent); border-color: var(--_accent); }
-	button.primary:hover { background: color-mix(in srgb, var(--_accent) 88%, currentColor); }
+	button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--_accent) 88%, currentColor); }
 	button:disabled { opacity: .6; cursor: default; }
 	[part="close"] { padding: .25rem .5rem; border-color: transparent; }
-	[part="success"] { display: grid; gap: .75rem; margin-top: 1rem; }
+	[part="success"] { display: grid; gap: .75rem; }
 	[part="success"] div { display: flex; gap: .5rem; }
 	:focus-visible { outline: 2px solid var(--_accent); outline-offset: 2px; }
 `;
@@ -100,7 +103,7 @@ export class TellboxWidget extends HTMLElement {
 	#dialog = element('dialog', undefined, 'dialog');
 	#title = element('h2', undefined, 'title');
 	#closeButton = button('', () => this.close(), 'close');
-	#body = element('div');
+	#body = Object.assign(element('div'), { className: 'body' });
 	#container = element('div');
 	#opener?: Element | null;
 	#lang: 'en' | 'de' = 'en';
