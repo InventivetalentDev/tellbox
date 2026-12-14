@@ -303,4 +303,4 @@ yarn workspace @tellbox/widget build && yarn workspace @tellbox/widget size
 yarn check:docs
 ```
 
-`yarn check:docs` type-checks the TypeScript samples in the docs against `@tellbox/core`'s published types. To skip a sample, write its fence as ` ```ts nocheck `. The Worker tests run in the Workers runtime with a local D1 database. The gzip limits are 15 KB for the widget and 4 KB for `@tellbox/core`.
+`yarn check:docs` type-checks the TypeScript samples in the docs against `@tellbox/core`'s published types. To skip a sample, write its fence as ` ```ts nocheck `. The Worker tests run in the Workers runtime with a local D1 database. The gzip limits are 15 KB for the widget and 4.5 KB for `@tellbox/core`.

@@ -2,7 +2,8 @@
 // so a sample can't call an API that no longer exists or has changed shape.
 //
 // Every ```ts block in the files below is checked as its own module. To leave a block out,
-// write its fence as ```ts nocheck. The site renders both kinds the same way.
+// write its fence as ```ts nocheck. The site renders both kinds the same way. Only blocks marked
+// exactly `ts` are checked, so write samples as ```ts rather than ```typescript or ```tsx.
 //
 // Run it with `yarn check:docs`.
 import { spawnSync } from 'node:child_process';
@@ -28,10 +29,10 @@ writeFileSync(join(coreDir, 'package.json'), JSON.stringify({
 }));
 tsc(['-p', join(root, 'packages/core/tsconfig.build.json'), '--outDir', join(coreDir, 'dist')]);
 
-// Extract the samples. Each file name records where its block starts, to map errors back.
+// Extract the samples. Each one records where its block starts, to map errors back to the docs.
 const samples = [];
 for (const source of sources) {
-	const lines = readFileSync(join(root, source), 'utf8').split('\n');
+	const lines = readFileSync(join(root, source), 'utf8').split(/\r?\n/);
 	let start;
 	for (const [index, line] of lines.entries()) {
 		const fence = /^\s*```(.*)$/.exec(line);
@@ -47,6 +48,7 @@ for (const source of sources) {
 			start = undefined;
 		}
 	}
+	if (start !== undefined) throw new Error(`${source} has a code fence that isn't closed`);
 }
 if (!samples.length) throw new Error('Found no ```ts samples in the docs');
 

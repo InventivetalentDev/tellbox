@@ -72,9 +72,14 @@ const rawGuides: Record<string, string> = {
 	'https://tellbox.dev/integrate.md': '/docs/agents/integrate/',
 };
 
-/** Turns a link to tellbox.dev into a link within the site, and points the raw guides at their docs pages. */
+/**
+ * Turns a link to tellbox.dev into a link within the site. Links to raw Markdown, which the guides use
+ * because agents read them, point at the matching docs pages instead.
+ */
 export function siteHref(href: string): string {
 	if (Object.hasOwn(rawGuides, href)) return rawGuides[href];
+	const rawDoc = /^https:\/\/tellbox\.dev\/docs\/([a-z0-9-]+)\.md(#.*)?$/.exec(href);
+	if (rawDoc) return `/docs/${rawDoc[1]}/${rawDoc[2] ?? ''}`;
 	return href.startsWith('https://tellbox.dev/') ? href.slice('https://tellbox.dev'.length) : href;
 }
 
@@ -128,9 +133,16 @@ export async function renderSection(slug: string): Promise<string> {
 	return render(section.tokens, { headingIds: section.headingIds });
 }
 
-/** A README section as Markdown, with links to other sections pointing at their docs pages. */
+/**
+ * A README section as Markdown for agents. Headings move up one level under the section's `#` title,
+ * and links to other sections point at their Markdown copies.
+ */
 export function sectionMarkdown(slug: string): string {
 	const section = getSection(slug);
-	const body = section.tokens.map(token => token.raw).join('').trim();
-	return `# ${section.title}\n\n${body.replace(/\]\(#([^)]+)\)/g, (_, anchor) => `](https://tellbox.dev${docsHref(anchor)})`)}\n`;
+	const body = section.tokens
+		.map(token => token.type === 'heading' ? token.raw.replace(/^#/, '') : token.raw)
+		.join('')
+		.trim()
+		.replace(/\]\(#([^)]+)\)/g, (_, anchor) => `](https://tellbox.dev${docsHref(anchor).replace(/\/(#|$)/, '.md$1')})`);
+	return `# ${section.title}\n\n${body}\n`;
 }
