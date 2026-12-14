@@ -40,9 +40,10 @@
 				"targets": [{ "id": "discord", "type": "discord", "urlSecret": "DISCORD_WEBHOOK_URL" }]
 			}
 		],
-		// Your Cloudflare One team domain, e.g. https://<team>.cloudflareaccess.com. Leave empty to turn /admin off.
+		// Your Cloudflare One team domain, e.g. https://<team>.cloudflareaccess.com. Leave empty to turn /admin and /mcp off.
 		"ACCESS_TEAM_DOMAIN": "",
-		// The Application Audience (AUD) tag of the Access application that protects /admin.
+		// The Application Audience (AUD) tag of the Access application that protects /admin and /mcp.
+		// The application must cover both paths, or Access never sends the JWT and the uncovered path answers 403.
 		"ACCESS_AUD": "",
 		// Public URL of the viewer, e.g. https://feedback.tellbox.dev/admin. Chat messages link to it when set.
 		"ADMIN_URL": ""
