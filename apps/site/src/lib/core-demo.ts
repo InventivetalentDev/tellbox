@@ -38,6 +38,8 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 	let loadPending = false;
 	let loadFailedStatus: HTMLElement | undefined;
 	let sending = false;
+	// A view that was told to wait for another example's send; cleared when that send ends.
+	let waitingStatus: HTMLElement | undefined;
 	let activeStatus: HTMLElement | undefined;
 
 	const session = createSession({
@@ -113,7 +115,10 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 	async function send(view: View, draft: Draft, context: Record<string, string>): Promise<string | undefined> {
 		if (!form) return;
 		if (sending) {
-			if (activeStatus !== view.status) view.status.textContent = 'Another example is sending. Try again in a moment.';
+			if (activeStatus !== view.status) {
+				view.status.textContent = 'Another example is sending. Try again in a moment.';
+				waitingStatus = view.status;
+			}
 			return;
 		}
 		activeStatus = view.status;
@@ -145,6 +150,8 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 			if (code === 'form_changed') await loadForm(true);
 		} finally {
 			sending = false;
+			if (waitingStatus) waitingStatus.textContent = '';
+			waitingStatus = undefined;
 		}
 	}
 
@@ -161,10 +168,12 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 			if (reload) {
 				// The next send tries again; until then the old form stays on screen.
 				loadPending = true;
+				if (loadFailedStatus) loadFailedStatus.textContent = '';
 				loadFailedStatus = activeStatus ?? views[0].status;
 				showStatus(loadFailedStatus, `${text.loadFailed} ${errorText(code)}`, 'failed');
 			} else {
-				showStatus(views[0].status, `${text.loadFailed} Reload the page to try again.`, 'failed');
+				// Every example needs the form, so each one says why its controls stay disabled.
+				for (const view of views) showStatus(view.status, `${text.loadFailed} Reload the page to try again.`, 'failed');
 			}
 			return false;
 		}
@@ -260,7 +269,9 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 		formElement.addEventListener('submit', async event => {
 			event.preventDefault();
 			if (!draft || sendButton.disabled) return;
-			// Disabled from here, so a second click can't send twice while the form reloads.
+			// Disabled from here, so a second click can't send twice while the form reloads. Disabling
+			// a focused button drops focus to the page, so it gets focus back afterwards.
+			const hadFocus = document.activeElement === sendButton;
 			sendButton.disabled = true;
 			try {
 				if (await send(view, draft, { demo: 'core' })) {
@@ -271,6 +282,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 				}
 			} finally {
 				sendButton.disabled = false;
+				if (hadFocus) sendButton.focus();
 			}
 		});
 		return view;
@@ -342,7 +354,6 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 
 		function setOpen(open: boolean) {
 			formElement.hidden = !open;
-			report.setAttribute('aria-expanded', String(open));
 			report.textContent = open ? 'Hide report form' : reportLabel;
 		}
 
@@ -381,7 +392,7 @@ export function mountCoreDemo(root: HTMLElement, { endpoint, site }: { endpoint:
 	}
 
 	mountTabs(root);
-	root.dataset.tab = 'form';
+	root.dataset.tab = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!.dataset.tab;
 	for (const view of views) showStatus(view.status, '', 'loading');
 	views[0].status.textContent = text.loading;
 	void loadForm();

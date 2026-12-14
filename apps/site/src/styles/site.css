@@ -298,7 +298,15 @@ main section[id] { scroll-margin-top: 1rem; }
 .settings-demo__crumb span { margin-inline: .3rem; }
 .settings-demo form[data-form] { padding: .9rem 1rem; }
 .core-demo__log-tag { color: var(--muted); }
-.core-demo__log li[data-view]:not([data-view="shared"]) .core-demo__log-tag { color: var(--ink); font-weight: 700; }
-.core-demo[data-tab="form"] .core-demo__log li:not([data-view="form"], [data-view="shared"]),
-.core-demo[data-tab="helpful"] .core-demo__log li:not([data-view="helpful"], [data-view="shared"]),
-.core-demo[data-tab="error"] .core-demo__log li:not([data-view="error"], [data-view="shared"]) { opacity: .5; }
+/* Lines from the selected tab get a bold tag; lines from the other tabs drop the accent colour. */
+.core-demo[data-tab="form"] .core-demo__log li[data-view="form"] .core-demo__log-tag,
+.core-demo[data-tab="helpful"] .core-demo__log li[data-view="helpful"] .core-demo__log-tag,
+.core-demo[data-tab="error"] .core-demo__log li[data-view="error"] .core-demo__log-tag { color: var(--ink); font-weight: 700; }
+.core-demo[data-tab="form"] .core-demo__log li:not([data-view="form"], [data-view="shared"]) code,
+.core-demo[data-tab="helpful"] .core-demo__log li:not([data-view="helpful"], [data-view="shared"]) code,
+.core-demo[data-tab="error"] .core-demo__log li:not([data-view="error"], [data-view="shared"]) code { color: var(--muted); }
+@media (max-width: 400px) {
+	.core-demo__log li { grid-template-columns: minmax(0, 1fr); }
+	.core-demo__log li > :not(.core-demo__log-tag) { grid-column: 1; }
+	.core-demo__log li + li { margin-top: .25rem; }
+}

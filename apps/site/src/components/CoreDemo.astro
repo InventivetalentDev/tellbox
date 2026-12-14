@@ -25,8 +25,7 @@ const tabs = [
 	<div class="core-demo__tabs" role="tablist" aria-label="Example UIs">
 		{tabs.map((tab, index) => (
 			<button type="button" role="tab" id={`core-tab-${tab.id}`} aria-controls={`core-panel-${tab.id}`}
-				aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? undefined : '-1'} data-tab={tab.id}
-				aria-label={tab.label}><span class="core-demo__tab-long">{tab.label}</span><span class="core-demo__tab-short">{tab.short}</span></button>
+				aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? undefined : '-1'} data-tab={tab.id}><span class="core-demo__tab-long">{tab.label}</span><span class="core-demo__tab-short">{tab.short}</span></button>
 		))}
 	</div>
 
@@ -83,7 +82,7 @@ const tabs = [
 		<p class="core-demo__intro">An error your app already shows, with a link to report it. The error code goes along as context.</p>
 		<div class="error-demo">
 			<p class="error-demo__message"><strong>Your settings couldn’t be saved.</strong> Error code <code>settings_save_failed</code>.</p>
-			<button type="button" class="error-demo__report" data-report aria-expanded="false" aria-controls="error-demo-form" disabled>Report this problem</button>
+			<button type="button" class="error-demo__report" data-report aria-controls="error-demo-form" disabled>Report this problem</button>
 			<form class="error-demo__form" id="error-demo-form" data-error-form novalidate hidden>
 				<label class="core-demo__field">
 					<span>What were you doing?</span>
