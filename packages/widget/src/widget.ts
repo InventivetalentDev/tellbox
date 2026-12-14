@@ -182,6 +182,8 @@ export class TellboxWidget extends HTMLElement {
 		const form = element('form');
 		const answers = this.#answers = element('fieldset');
 		answers.className = 'answers';
+		// This fieldset only exists to disable every answer at once while sending, so it is not announced as a group.
+		answers.setAttribute('role', 'none');
 		const categories = element('fieldset', undefined, 'categories');
 		categories.append(element('legend', text.categoryLegend));
 		for (const { id, label } of config.categories) {

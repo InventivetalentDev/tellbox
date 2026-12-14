@@ -313,6 +313,7 @@ describe('TellboxWidget', () => {
 		edit('Example feedback');
 		submit();
 		expect(query('textarea').closest('fieldset:disabled')).toBeTruthy();
+		expect(query('fieldset.answers').getAttribute('role')).toBe('none');
 		await widget.open();
 		expect(query('textarea').closest('fieldset:disabled')).toBeTruthy();
 		expect(requests()).toHaveLength(0);
