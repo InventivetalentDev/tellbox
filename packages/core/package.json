@@ -1,0 +1,35 @@
+{
+	"name": "@tellbox/core",
+	"version": "0.1.0",
+	"description": "Headless client for tellbox feedback: form loading, Turnstile and idempotent sending.",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"files": [
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public",
+		"exports": {
+			".": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.js"
+			}
+		}
+	},
+	"scripts": {
+		"build": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --outfile=dist/index.js && tsc -p tsconfig.build.json",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"esbuild": "0.28.2",
+		"happy-dom": "21.0.4",
+		"typescript": "7.0.2",
+		"vite": "8.4.1",
+		"vitest": "5.1.2"
+	}
+}

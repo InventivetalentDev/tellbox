@@ -55,7 +55,7 @@ export type Draft = {
 	context?: Record<string, string>;
 };
 
-type Prepared = Omit<Envelope, 'turnstileToken'>;
+export type Prepared = Omit<Envelope, 'turnstileToken'>;
 
 export type Client = {
 	getForm(): Promise<PublicForm>;
@@ -209,7 +209,7 @@ export function collectSystemInfo(): SystemInfo {
 	return info;
 }
 
-type Turnstile = {
+export type Turnstile = {
 	render(container: HTMLElement, options: {
 		sitekey: string;
 		action: 'feedback';
