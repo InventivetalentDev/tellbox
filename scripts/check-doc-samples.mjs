@@ -7,12 +7,14 @@
 //
 // Run it with `yarn check:docs`.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sources = ['README.md', 'INTEGRATE.md', 'packages/core/README.md'];
+// The home page's @tellbox/core demo shows parts of these files as code; each file is one sample.
+const snippetDir = 'apps/site/src/demo-snippets';
 const work = join(root, 'node_modules/.cache/tellbox-doc-samples');
 
 rmSync(work, { recursive: true, force: true });
@@ -51,6 +53,10 @@ for (const source of sources) {
 	if (start !== undefined) throw new Error(`${source} has a code fence that isn't closed`);
 }
 if (!samples.length) throw new Error('Found no ```ts samples in the docs');
+for (const name of readdirSync(join(root, snippetDir)).filter(file => file.endsWith('.ts'))) {
+	const source = `${snippetDir}/${name}`;
+	samples.push({ source, line: 1, code: readFileSync(join(root, source), 'utf8') });
+}
 
 const files = samples.map(({ source, line, code }, index) => {
 	const file = `samples/${index}.ts`;
