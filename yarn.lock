@@ -4457,6 +4457,8 @@ __metadata:
 "tellbox@workspace:.":
   version: 0.0.0-use.local
   resolution: "tellbox@workspace:."
+  dependencies:
+    typescript: "npm:7.0.2"
   languageName: unknown
   linkType: soft
 

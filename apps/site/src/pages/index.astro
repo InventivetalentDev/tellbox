@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import AgentPrompt from '../components/AgentPrompt.astro';
 import CoreDemo from '../components/CoreDemo.astro';
 import WidgetDemo from '../components/WidgetDemo.astro';
 import { features, getSection, render, tagline } from '../lib/readme';
@@ -114,5 +115,6 @@ const widgetExample = await render(
 				</li>
 			))}
 		</ol>
+		<AgentPrompt />
 	</section>
 </Layout>

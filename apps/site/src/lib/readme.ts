@@ -66,20 +66,41 @@ export function docsHref(anchor: string): string {
 	return page === id ? `/docs/${page}/` : `/docs/${page}/#${id}`;
 }
 
+/** Raw Markdown copies of the agent guides, served at the site root. */
+const rawGuides: Record<string, string> = {
+	'https://tellbox.dev/setup.md': '/docs/agents/setup/',
+	'https://tellbox.dev/integrate.md': '/docs/agents/integrate/',
+};
+
+/** Turns a link to tellbox.dev into a link within the site, and points the raw guides at their docs pages. */
+export function siteHref(href: string): string {
+	if (Object.hasOwn(rawGuides, href)) return rawGuides[href];
+	return href.startsWith('https://tellbox.dev/') ? href.slice('https://tellbox.dev'.length) : href;
+}
+
+export type RenderOptions = {
+	/** The headings' ids in order; headings without one get a slug of their text. */
+	headingIds?: string[];
+	/** How many levels headings move up. README sections use 1, so a section's `###` becomes the page's `h2`. */
+	headingShift?: number;
+	/** Map `#anchor` links to README docs pages. Turn it off for documents with their own anchors. */
+	readmeAnchors?: boolean;
+};
+
 /**
- * Renders README tokens to HTML. Headings move up one level, so a section's `###` becomes the page's `h2`.
+ * Renders Markdown tokens to HTML. Headings never render above `h2`, because the page has its own `h1`.
  * Code blocks use Shiki with a light and a dark theme: style `.shiki` with `--shiki-light` and `--shiki-dark`.
- * `headingIds` gives the headings' ids in order; headings without one get a slug of their text.
  */
-export async function render(source: Token[], headingIds: string[] = []): Promise<string> {
+export async function render(source: Token[], { headingIds = [], headingShift = 1, readmeAnchors = true }: RenderOptions = {}): Promise<string> {
 	const list = structuredClone(source);
 	const highlights: Promise<void>[] = [];
 	marked.walkTokens(list, token => {
-		if (token.type === 'link' && token.href.startsWith('#')) token.href = docsHref(token.href);
+		if (token.type === 'link') token.href = readmeAnchors && token.href.startsWith('#') ? docsHref(token.href) : siteHref(token.href);
 		if (token.type === 'code') {
 			const code = token as Tokens.Code;
 			highlights.push(codeToHtml(code.text, {
-				lang: code.lang || 'text',
+				// A `ts nocheck` fence is still TypeScript; the word only tells the docs check to skip it.
+				lang: code.lang?.split(' ')[0] || 'text',
 				themes: { light: 'github-light', dark: 'github-dark' },
 				defaultColor: false,
 			}).then(html => {
@@ -94,7 +115,7 @@ export async function render(source: Token[], headingIds: string[] = []): Promis
 	const renderer = new Marked({
 		renderer: {
 			heading({ tokens: inline, depth, text }) {
-				const level = Math.max(depth - 1, 2);
+				const level = Math.max(depth - headingShift, 2);
 				return `<h${level} id="${ids.shift() ?? pageSlugger.slug(text)}">${this.parser.parseInline(inline)}</h${level}>\n`;
 			},
 		},
@@ -104,5 +125,12 @@ export async function render(source: Token[], headingIds: string[] = []): Promis
 
 export async function renderSection(slug: string): Promise<string> {
 	const section = getSection(slug);
-	return render(section.tokens, section.headingIds);
+	return render(section.tokens, { headingIds: section.headingIds });
+}
+
+/** A README section as Markdown, with links to other sections pointing at their docs pages. */
+export function sectionMarkdown(slug: string): string {
+	const section = getSection(slug);
+	const body = section.tokens.map(token => token.raw).join('').trim();
+	return `# ${section.title}\n\n${body.replace(/\]\(#([^)]+)\)/g, (_, anchor) => `](https://tellbox.dev${docsHref(anchor)})`)}\n`;
 }

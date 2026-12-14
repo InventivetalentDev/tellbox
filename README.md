@@ -10,6 +10,8 @@ tellbox is a self-hosted feedback widget. Visitors send bug reports, ideas and r
 
 Docs and a live demo: [tellbox.dev](https://tellbox.dev).
 
+Using a coding agent? [SETUP.md](SETUP.md) tells it how to deploy tellbox, and [INTEGRATE.md](INTEGRATE.md) how to add the form to your site so it matches your design.
+
 ## How it works
 
 ```
@@ -298,6 +300,7 @@ yarn workspace @tellbox/core test
 yarn workspace @tellbox/widget typecheck
 yarn workspace @tellbox/widget test
 yarn workspace @tellbox/widget build && yarn workspace @tellbox/widget size
+yarn check:docs
 ```
 
-The Worker tests run in the Workers runtime with a local D1 database. The gzip limits are 15 KB for the widget and 4 KB for `@tellbox/core`.
+`yarn check:docs` type-checks the TypeScript samples in the docs against `@tellbox/core`'s published types. To skip a sample, write its fence as ` ```ts nocheck `. The Worker tests run in the Workers runtime with a local D1 database. The gzip limits are 15 KB for the widget and 4 KB for `@tellbox/core`.

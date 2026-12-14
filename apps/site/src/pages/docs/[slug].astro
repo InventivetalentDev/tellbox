@@ -1,28 +1,12 @@
 ---
-import Layout from '../../layouts/Layout.astro';
+import DocsPage from '../../components/DocsPage.astro';
 import { docs, renderSection } from '../../lib/readme';
 
 export function getStaticPaths() {
-	return docs.map(({ slug, title }, index) => ({ params: { slug }, props: { title, index } }));
+	return docs.map(({ slug, title }) => ({ params: { slug }, props: { title } }));
 }
 
 const { slug } = Astro.params;
-const { title, index } = Astro.props;
-const content = await renderSection(slug);
-const next = docs[index + 1];
+const { title } = Astro.props;
 ---
-<Layout title={`${title} — tellbox docs`} docsPage>
-	<div class="shell docs-grid">
-		<nav aria-label="Documentation" class="docs-nav">
-			<h2>Documentation</h2>
-			<ul>
-				{docs.map(doc => <li><a href={`/docs/${doc.slug}/`} aria-current={doc.slug === slug ? 'page' : undefined}>{doc.title}</a></li>)}
-			</ul>
-		</nav>
-		<article class="docs-article">
-			<h1>{title}</h1>
-			<div class="prose" set:html={content} />
-			{next && <a class="docs-next" href={`/docs/${next.slug}/`}>Next · {next.title} <span aria-hidden="true">→</span></a>}
-		</article>
-	</div>
-</Layout>
+<DocsPage title={title} href={`/docs/${slug}/`} html={await renderSection(slug)} />

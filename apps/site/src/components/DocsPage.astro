@@ -1,0 +1,27 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { docsGroups, nextDoc } from '../lib/docs-nav';
+
+const { title, href, html } = Astro.props as { title: string; href: string; html: string };
+const next = nextDoc(href);
+---
+<Layout title={`${title} — tellbox docs`} docsPage>
+	<div class="shell docs-grid">
+		<nav aria-label="Documentation" class="docs-nav">
+			{docsGroups.map(group => (
+				<>
+					<h2>{group.title}</h2>
+					<ul>
+						{group.links.map(link => <li><a href={link.href} aria-current={link.href === href ? 'page' : undefined}>{link.title}</a></li>)}
+					</ul>
+				</>
+			))}
+		</nav>
+		<article class="docs-article">
+			<h1>{title}</h1>
+			<slot />
+			<div class="prose" set:html={html} />
+			{next && <a class="docs-next" href={next.href}>Next · {next.title} <span aria-hidden="true">→</span></a>}
+		</article>
+	</div>
+</Layout>

@@ -7,9 +7,10 @@
 		"./widget": "./dist/esm/widget.js"
 	},
 	"scripts": {
-		"build": "yarn build:iife && yarn build:esm",
+		"build": "yarn build:iife && yarn build:esm && yarn build:guide",
 		"build:iife": "esbuild src/global.ts --bundle --minify --format=iife --target=es2022 --outfile=dist/public/v1/widget.js",
 		"build:esm": "esbuild src/widget.ts --bundle --splitting --minify --format=esm --target=es2022 --outdir=dist/esm",
+		"build:guide": "node scripts/copy-guide.mjs",
 		"demo": "esbuild src/global.ts --bundle --format=iife --target=es2022 --outfile=demo/widget.js --servedir=demo --serve=localhost:3000",
 		"size": "node scripts/size.mjs",
 		"typecheck": "tsc --noEmit",

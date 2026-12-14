@@ -215,3 +215,18 @@ main section[id] { scroll-margin-top: 1rem; }
 	.install pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 	.prose ul, .prose ol { padding-left: 1.3rem; }
 }
+
+.agent-prompt { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: .75rem 2rem; margin-top: 1rem; padding: 1.1rem 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
+.agent-prompt h3 { margin: 0; font-size: 1rem; }
+.agent-prompt__head p { margin: .3rem 0 0; color: var(--muted); font-size: .92rem; }
+.agent-prompt pre { padding: .85rem 1rem; background: var(--subtle); border-radius: .38rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+.agent-prompt__actions { grid-column: 2; display: flex; align-items: center; gap: .8rem; min-height: 2.5rem; }
+.agent-prompt__actions span { color: var(--muted); font-size: .86rem; }
+.agent-prompt button { cursor: pointer; min-height: 2.5rem; padding: .35rem .8rem; border: 1px solid var(--accent); border-radius: .35rem; background: var(--accent); color: var(--on-accent); font-size: .86rem; font-weight: 650; }
+.agent-prompt button:hover { background: color-mix(in srgb, var(--accent) 87%, var(--on-accent)); }
+.raw-link { margin: .9rem 0 0; color: var(--muted); font-size: .92rem; }
+.docs-nav h2 + ul + h2 { margin-top: 1.4rem; }
+@media (max-width: 820px) {
+	.agent-prompt { grid-template-columns: minmax(0, 1fr); }
+	.agent-prompt__actions { grid-column: auto; }
+}
