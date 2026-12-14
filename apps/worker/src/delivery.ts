@@ -32,7 +32,8 @@ export function claim(env: WorkerEnv, deliveryId: string, now: number): Promise<
 }
 
 export async function attempt(env: WorkerEnv, row: Delivery): Promise<void> {
-	const sub = await env.DB.prepare('SELECT * FROM submissions WHERE id=?').bind(row.submission_id).first<StoredSubmission>();
+	const sub = await env.DB.prepare('SELECT * FROM submissions WHERE id=? AND expires_at>?')
+		.bind(row.submission_id, Date.now()).first<StoredSubmission>();
 	if (!sub) {
 		await env.DB.prepare('DELETE FROM deliveries WHERE id=? AND lease_id=?').bind(row.id, row.lease_id).run();
 		return;

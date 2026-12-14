@@ -65,7 +65,7 @@ function invalidEnvelope(raw: unknown): string | undefined {
 		typeof rating.kind !== 'string' || (typeof rating.value !== 'string' && typeof rating.value !== 'number'))) return 'rating';
 }
 
-async function verify(env: WorkerEnv, site: SiteConfig, token: string, ip: string): Promise<Response | undefined> {
+async function verify(env: WorkerEnv, site: SiteConfig, token: string, ip: string, origin: string): Promise<Response | undefined> {
 	const unavailable = () => json({ error: 'verification_unavailable' }, 503);
 	const secret = readSecret(env, site.turnstile.secret);
 	if (!secret) return unavailable();
@@ -84,7 +84,7 @@ async function verify(env: WorkerEnv, site: SiteConfig, token: string, ip: strin
 		return unavailable();
 	}
 	if (!isObject(result) || result.success !== true || result.action !== 'feedback' ||
-		!site.allowedOrigins.some(origin => new URL(origin).hostname === result.hostname)) {
+		result.hostname !== new URL(origin).hostname) {
 		return json({ error: 'verification_failed' }, 403);
 	}
 }
@@ -158,7 +158,7 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 	const field = invalidEnvelope(raw);
 	if (field !== undefined) return invalid(field);
 	const { turnstileToken, ...body } = raw as Envelope;
-	const failedVerification = await verify(env, site, turnstileToken, ip);
+	const failedVerification = await verify(env, site, turnstileToken, ip, origin);
 	if (failedVerification) return failedVerification;
 
 	const { requestId, formRevision, category, rating, context, system } = body;
@@ -176,7 +176,6 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 	const message = body.message?.trim() || null;
 	const contact = body.contact?.trim() || null;
 	const page = body.pageUrl === undefined ? null : URL.parse(body.pageUrl);
-	const pageUrl = site.pageUrl === 'path' && page ? page.origin + page.pathname : body.pageUrl ?? null;
 	const ratingValue = rating?.kind === 'thumbs'
 		? rating.value === 'up' ? 1 : rating.value === 'down' ? -1 : null
 		: typeof rating?.value === 'number' ? rating.value : null;
@@ -189,8 +188,14 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 	if (config.requiresText && message === null) return json({ error: 'message_required' }, 400);
 	if (message === null && rating === undefined) return json({ error: 'empty' }, 400);
 	if (contact !== null && (!site.contact || contact.length > 254 || !/^[^@]+@[^@]+$/.test(contact))) return invalid('contact');
-	if (body.pageUrl !== undefined && (site.pageUrl === 'off' || page?.origin !== origin ||
+	if (body.pageUrl !== undefined && (site.pageUrl === 'off' || !page || page.origin !== origin ||
+		(page.protocol !== 'http:' && page.protocol !== 'https:') ||
 		(site.pageUrl === 'full' && body.pageUrl.length > 2048))) return invalid('pageUrl');
+	if (page) {
+		page.username = '';
+		page.password = '';
+	}
+	const pageUrl = page && (site.pageUrl === 'path' ? page.origin + page.pathname : page.href);
 	if (context && (Object.keys(context).length > 10 || !Object.entries(context).every(([key, value]) =>
 		/^[a-zA-Z0-9_-]{1,32}$/.test(key) && typeof value === 'string' && value.length <= 200,
 	))) return invalid('context');

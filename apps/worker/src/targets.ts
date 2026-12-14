@@ -22,11 +22,11 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 			body = JSON.stringify({
 				allowed_mentions: { parse: [] },
 				embeds: [{
-					title,
-					description: message === null ? undefined : truncate(message, 4000),
+					title: truncate(title, 256),
+					description: message === null ? undefined : truncate(escapeDiscord(message), 4000),
 					fields: [
 						...(ratingText ? [{ name: 'Rating', value: truncate(ratingText, 1024) }] : []),
-						...(page ? [{ name: 'Page', value: truncate(page, 1024) }] : []),
+						...(page ? [{ name: 'Page', value: truncate(escapeDiscord(page), 1024) }] : []),
 					],
 					footer: { text: sub.id },
 					timestamp,
@@ -35,7 +35,10 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 			break;
 		case 'slack': {
 			const text = [title, message, ratingText && `Rating: ${ratingText}`, page && `Page: ${page}`, sub.id, timestamp].filter(Boolean).join('\n');
-			body = JSON.stringify({ text: text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') });
+			body = JSON.stringify({
+				text: text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+				mrkdwn: false, unfurl_links: false, unfurl_media: false,
+			});
 			break;
 		}
 		case 'ntfy':
@@ -48,7 +51,9 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 				if (!token) return { kind: 'fail', code: 'missing_secret' };
 				headers.set('Authorization', `Bearer ${token}`);
 			}
-			body = truncate(message ?? [sub.category, ratingText].filter(Boolean).join(' · '), 500);
+			body = truncate(full
+				? [message, ratingText && `Rating: ${ratingText}`, page && `Page: ${page}`].filter(Boolean).join('\n')
+				: [sub.category, ratingText].filter(Boolean).join(' · '), 500);
 			break;
 		case 'webhook': {
 			const secret = readSecret(env, target.signingSecret);
@@ -73,7 +78,14 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 
 	let response: Response;
 	try {
-		response = await fetch(url, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(5000) });
+		let requestUrl = url;
+		if (target.type === 'discord') {
+			// Discord can answer before saving the message unless we wait.
+			const u = new URL(url);
+			u.searchParams.set('wait', 'true');
+			requestUrl = u.href;
+		}
+		response = await fetch(requestUrl, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(5000) });
 	} catch (error) {
 		const timeout = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
 		return { kind: 'retry', code: timeout ? 'timeout' : 'network_error' };
@@ -84,13 +96,18 @@ export async function send(env: WorkerEnv, site: SiteConfig, target: TargetConfi
 		result = { kind: 'ok' };
 	} else if (response.status === 408 || response.status === 429 || response.status >= 500) {
 		const header = response.headers.get('Retry-After');
-		const delay = header !== null && /^\d+$/.test(header) ? Number(header) * 1000 : NaN;
+		const delay = header === null ? NaN : /^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now());
 		result = Number.isSafeInteger(delay) ? { kind: 'retry', code, retryAfterMs: delay } : { kind: 'retry', code };
 	} else {
 		result = { kind: 'fail', code };
 	}
-	await response.body?.cancel();
+	// The status already determines the delivery result.
+	await response.body?.cancel().catch(() => {});
 	return result;
+}
+
+function escapeDiscord(text: string): string {
+	return text.replace(/[\\*_~`|>#\[\]()<:-]/g, '\\$&');
 }
 
 function truncate(text: string, limit: number): string {

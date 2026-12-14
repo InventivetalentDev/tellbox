@@ -48,7 +48,7 @@ beforeEach(async () => {
 			if (unavailable) throw new Error('test network error');
 			return Response.json(verification);
 		}
-		if (url === ORIGIN + '/discord' || url === ORIGIN + '/webhook' || url === ORIGIN + '/slack' || url === ORIGIN + '/ntfy') {
+		if (url === ORIGIN + '/discord?wait=true' || url === ORIGIN + '/webhook' || url === ORIGIN + '/slack' || url === ORIGIN + '/ntfy') {
 			return new Response(null, { status: 204 });
 		}
 		throw new Error('Unexpected outbound request');
@@ -164,6 +164,14 @@ describe('Submissions', () => {
 		},
 	);
 
+	it('rejects verification for another allowed origin of the same site', async () => {
+		verification = { ...goodVerification, hostname: 'localhost' };
+		const response = await submit(report());
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: 'verification_failed' });
+		expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM submissions').first('count')).toBe(0);
+	});
+
 	it('returns 503 when siteverify is down', async () => {
 		unavailable = true;
 		const response = await submit(report());
@@ -214,6 +222,7 @@ describe('Submissions', () => {
 		[{ category: 'general', system: { language: 'en' } }, { error: 'invalid_field', field: 'system' }],
 		[{ extra: 1 }, { error: 'invalid_field', field: 'extra' }],
 		[{ pageUrl: 'https://other.example.com/' }, { error: 'invalid_field', field: 'pageUrl' }],
+		[{ pageUrl: 'blob:' + ORIGIN + '/feedback' }, { error: 'invalid_field', field: 'pageUrl' }],
 	])('rejects invalid answers %j', async (overrides, error) => {
 		const response = await submit(report(overrides));
 		expect(response.status).toBe(400);
@@ -224,6 +233,16 @@ describe('Submissions', () => {
 		const response = await submit(report({ pageUrl: ORIGIN + '/' }), 'other');
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({ error: 'invalid_field', field: 'pageUrl' });
+	});
+
+	it('stores the full page URL without credentials', async () => {
+		const site = getSites(env).get('example')!;
+		const testEnv = { ...env, SITES: [{ ...site, pageUrl: 'full' }], SUBMIT_LIMITER: undefined };
+		const response = await direct(report({ pageUrl: 'https://user:pw@example.com/x?query=1#heading' }), testEnv);
+		expect(response.status).toBe(201);
+		const { id } = await response.json<{ id: string }>();
+		expect(await env.DB.prepare('SELECT page_url FROM submissions WHERE id=?').bind(id).first('page_url'))
+			.toBe(ORIGIN + '/x?query=1#heading');
 	});
 
 	it('caps the declared and actual body size before verification', async () => {

@@ -50,31 +50,65 @@ async function row(id: string) {
 }
 
 function wireRequest(path: string) {
-	const call = vi.mocked(fetch).mock.calls.find(([url]) => url === ORIGIN + path);
+	const call = vi.mocked(fetch).mock.calls.find(([input]) => {
+		const url = new URL(String(input));
+		return url.origin === ORIGIN && url.pathname === path;
+	});
 	expect(call).toBeDefined();
-	const [, init] = call!;
+	const [input, init] = call!;
 	expect(init?.method).toBe('POST');
 	expect(init?.redirect).toBe('manual');
 	expect(init?.signal).toBeInstanceOf(AbortSignal);
-	return { body: String(init?.body), headers: new Headers(init?.headers) };
+	return { url: new URL(String(input)), body: String(init?.body), headers: new Headers(init?.headers) };
 }
 
 describe('Delivery', () => {
 	it('marks Discord sent and disables mentions without forwarding contact or system data', async () => {
 		const { id, submissionId, now } = await addDelivery();
-		await deliverNow(env, [id]);
+		const testEnv = { ...env, DISCORD_WEBHOOK_URL: ORIGIN + '/discord?thread_id=123&wait=false' };
+		await deliverNow(testEnv, [id]);
 		expect(await row(id)).toMatchObject({ state: 'sent', attempts: 1, lease_id: null, lease_expires_at: null, sent_at: expect.any(Number) });
-		const { body } = wireRequest('/discord');
+		const { url, body } = wireRequest('/discord');
+		expect(url.searchParams.getAll('wait')).toEqual(['true']);
+		expect(url.searchParams.get('thread_id')).toBe('123');
 		expect(JSON.parse(body)).toEqual({
 			allowed_mentions: { parse: [] },
 			embeds: [{
-				title: 'Bug · example', description: 'Feedback <@example> & details',
-				fields: [{ name: 'Rating', value: 'Up' }, { name: 'Page', value: ORIGIN + '/page' }],
+				title: 'Bug · example', description: String.raw`Feedback \<@example\> & details`,
+				fields: [{ name: 'Rating', value: 'Up' }, { name: 'Page', value: String.raw`https\://example.com/page` }],
 				footer: { text: submissionId }, timestamp: new Date(now).toISOString(),
 			}],
 		});
 		expect(body).not.toContain('visitor@example.com');
 		expect(body).not.toContain('private');
+	});
+
+	it('keeps a Discord delivery sent when canceling its response body fails', async () => {
+		const { id } = await addDelivery();
+		const cancel = vi.fn(() => { throw new Error('Cancel failed'); });
+		vi.mocked(fetch).mockResolvedValueOnce(new Response(new ReadableStream({ cancel }), { status: 200 }));
+		await deliverNow(env, [id]);
+		expect(cancel).toHaveBeenCalledOnce();
+		expect(await row(id)).toMatchObject({ state: 'sent', attempts: 1, lease_id: null });
+	});
+
+	it('escapes links and formatting in the Discord message', async () => {
+		const { id, submissionId } = await addDelivery();
+		await env.DB.prepare('UPDATE submissions SET message=? WHERE id=?')
+			.bind('[x](https://evil.example) **bold**', submissionId).run();
+		await deliverNow(env, [id]);
+		const { body } = wireRequest('/discord');
+		expect(JSON.parse(body).embeds[0].description).toBe(String.raw`\[x\]\(https\://evil.example\) \*\*bold\*\*`);
+	});
+
+	it('caps the Discord title at 256 characters', async () => {
+		const { id } = await addDelivery();
+		const site = getSites(env).get('example')!;
+		const label = 'a'.repeat(250);
+		const categories = site.categories.map(category => category.id === 'bug' ? { ...category, label: { en: label } } : category);
+		await deliverNow({ ...env, SITES: [{ ...site, categories }] }, [id]);
+		const { body } = wireRequest('/discord');
+		expect(JSON.parse(body).embeds[0].title).toBe(label + ' · ex…');
 	});
 
 	it('truncates a 2000-character page URL in the Discord embed', async () => {
@@ -83,7 +117,8 @@ describe('Delivery', () => {
 		await env.DB.prepare('UPDATE submissions SET page_url=? WHERE id=?').bind(pageUrl, submissionId).run();
 		await deliverNow(env, [id]);
 		const { body } = wireRequest('/discord');
-		expect(JSON.parse(body).embeds[0].fields).toContainEqual({ name: 'Page', value: pageUrl.slice(0, 1023) + '…' });
+		const escaped = pageUrl.replace(':', '\\:');
+		expect(JSON.parse(body).embeds[0].fields).toContainEqual({ name: 'Page', value: escaped.slice(0, 1023) + '…' });
 	});
 
 	it('keeps a 503 pending with exponential backoff and jitter', async () => {
@@ -105,6 +140,18 @@ describe('Delivery', () => {
 		await deliverNow(env, [id]);
 		expect((await row(id))!.due_at).toBeGreaterThanOrEqual(before + 120_000);
 		expect((await row(id))!.due_at).toBeLessThanOrEqual(Date.now() + 120_000);
+	});
+
+	it('honors a Retry-After HTTP date one hour ahead', async () => {
+		status = 429;
+		const { id } = await addDelivery();
+		const before = Date.now();
+		retryAfter = new Date(before + 3_600_000).toUTCString();
+		const retryAt = Date.parse(retryAfter);
+		await deliverNow(env, [id]);
+		const { due_at } = (await row(id))!;
+		expect(due_at).toBeGreaterThanOrEqual(retryAt);
+		expect(due_at).toBeLessThanOrEqual(retryAt + Date.now() - before);
 	});
 
 	it('caps a year-long Retry-After at two hours', async () => {
@@ -196,15 +243,25 @@ describe('Delivery', () => {
 		const slack = await addDelivery('slack');
 		const ntfy = await addDelivery('ntfy');
 		await deliverNow(env, [slack.id, ntfy.id]);
-		const { text } = JSON.parse(wireRequest('/slack').body);
+		const slackBody = JSON.parse(wireRequest('/slack').body);
+		expect(slackBody).toMatchObject({ mrkdwn: false, unfurl_links: false, unfurl_media: false });
+		const { text } = slackBody;
 		expect(text).toContain('Feedback &lt;@example&gt; &amp; details');
 		expect(text).toContain('Page: ' + ORIGIN + '/page');
 		const { headers, body } = wireRequest('/ntfy');
-		expect(body).toBe('Feedback <@example> & details');
+		expect(body).toBe('Feedback <@example> & details\nRating: Up\nPage: ' + ORIGIN + '/page');
 		expect(headers.get('Title')).toBe('bug - example');
 		expect(headers.get('Tags')).toBe('speech_balloon');
 		expect(headers.get('Markdown')).toBe('no');
 		expect(headers.get('Authorization')).toBe('Bearer test-ntfy');
+	});
+
+	it('keeps the ntfy summary body to category and rating', async () => {
+		const { id } = await addDelivery('ntfy');
+		const site = getSites(env).get('example')!;
+		const targets = site.targets.map(target => target.id === 'ntfy' ? { ...target, payload: 'summary' } : target);
+		await deliverNow({ ...env, SITES: [{ ...site, targets }] }, [id]);
+		expect(wireRequest('/ntfy').body).toBe('bug · Up');
 	});
 
 	it('includes normalized answers in a full webhook while omitting contact and system', async () => {
@@ -230,12 +287,13 @@ describe('Retention', () => {
 		expect(await row(current.id)).not.toBeNull();
 	});
 
-	it('runs the sweep before the purge in the scheduled handler', async () => {
+	it('purges expired reports without delivering them in the scheduled handler', async () => {
 		const expired = await addDelivery('discord', { expiresAt: Date.now() - 1000 });
 		const ctx = createExecutionContext();
 		worker.scheduled(createScheduledController({ cron: '* * * * *' }), env, ctx);
 		await waitOnExecutionContext(ctx);
-		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(fetch).not.toHaveBeenCalled();
 		expect(await row(expired.id)).toBeNull();
+		expect(await env.DB.prepare('SELECT id FROM submissions WHERE id=?').bind(expired.submissionId).first()).toBeNull();
 	});
 });
