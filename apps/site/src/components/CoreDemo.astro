@@ -1,0 +1,114 @@
+---
+// Three UIs built from the page's own markup on one @tellbox/core session: a feedback form, a
+// "Was this helpful?" footer and an error report. A log shows each call the client makes.
+// See src/lib/core-demo.ts for the data attributes it needs.
+import { codeToHtml } from 'shiki';
+import errorCode from '../demo-snippets/error.ts?raw';
+import formCode from '../demo-snippets/form.ts?raw';
+import helpfulCode from '../demo-snippets/helpful.ts?raw';
+import { demo } from '../lib/demo';
+
+/** The lines between `// #region show` and `// #endregion`, highlighted like the docs. */
+async function snippet(source: string): Promise<string> {
+	const shown = /\/\/ #region show\r?\n([\s\S]*?)\/\/ #endregion/.exec(source)?.[1];
+	if (!shown) throw new Error('Demo snippet has no #region show');
+	return codeToHtml(shown.trimEnd(), { lang: 'ts', themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: false });
+}
+
+const tabs = [
+	{ id: 'form', label: 'Feedback form', short: 'Form', code: await snippet(formCode) },
+	{ id: 'helpful', label: 'Was this helpful?', short: 'Helpful?', code: await snippet(helpfulCode) },
+	{ id: 'error', label: 'Error report', short: 'Error', code: await snippet(errorCode) },
+];
+---
+<div class="core-demo" data-core-demo data-endpoint={demo.endpoint} data-site={demo.site} data-state="loading">
+	<div class="core-demo__tabs" role="tablist" aria-label="Example UIs">
+		{tabs.map((tab, index) => (
+			<button type="button" role="tab" id={`core-tab-${tab.id}`} aria-controls={`core-panel-${tab.id}`}
+				aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? undefined : '-1'} data-tab={tab.id}><span class="core-demo__tab-long">{tab.label}</span><span class="core-demo__tab-short">{tab.short}</span></button>
+		))}
+	</div>
+
+	<section class="core-demo__panel" role="tabpanel" id="core-panel-form" aria-labelledby="core-tab-form" data-view="form">
+		<p class="core-demo__intro">A form on a settings page, made of plain buttons, fields and your styles.</p>
+		<div class="settings-demo">
+			<p class="settings-demo__crumb" aria-hidden="true">Settings <span>›</span> Feedback</p>
+			<form data-form novalidate>
+				<div class="core-demo__categories" role="group" aria-label="Category" data-categories></div>
+				<div class="core-demo__rating" role="group" aria-label="Rating" data-rating hidden></div>
+				<label class="core-demo__field">
+					<span data-message-label>Message</span>
+					<textarea data-message rows="3"></textarea>
+				</label>
+				<label class="core-demo__field" data-contact hidden>
+					<span>Email (optional)</span>
+					<input type="email" autocomplete="email">
+				</label>
+				<div class="core-demo__actions">
+					<button type="submit" class="core-demo__send" data-send>Send</button>
+					<p class="core-demo__status" role="status" data-status></p>
+				</div>
+			</form>
+		</div>
+		<details class="core-demo__code"><summary>Show the code</summary><Fragment set:html={tabs[0].code} /></details>
+	</section>
+
+	<section class="core-demo__panel" role="tabpanel" id="core-panel-helpful" aria-labelledby="core-tab-helpful" data-view="helpful" hidden>
+		<p class="core-demo__intro">The footer of a docs page: a thumbs rating, then an optional comment.</p>
+		<div class="helpful-demo">
+			<div class="helpful-demo__page" aria-hidden="true"><span></span><span></span><span></span></div>
+			<form class="helpful-demo__form" data-helpful-form novalidate>
+				<div class="helpful-demo__question">
+					<p id="helpful-question">Was this page helpful?</p>
+					<div role="group" aria-labelledby="helpful-question">
+						<button type="button" data-thumb="up" aria-pressed="false" disabled>👍 Yes</button>
+						<button type="button" data-thumb="down" aria-pressed="false" disabled>👎 No</button>
+					</div>
+				</div>
+				<div class="helpful-demo__more" data-more hidden>
+					<label class="core-demo__field">
+						<span>Tell us more (optional)</span>
+						<input type="text" data-comment>
+					</label>
+					<button type="submit" class="core-demo__send">Send</button>
+				</div>
+				<p class="core-demo__status" role="status" data-status></p>
+			</form>
+		</div>
+		<details class="core-demo__code"><summary>Show the code</summary><Fragment set:html={tabs[1].code} /></details>
+	</section>
+
+	<section class="core-demo__panel" role="tabpanel" id="core-panel-error" aria-labelledby="core-tab-error" data-view="error" hidden>
+		<p class="core-demo__intro">An error your app already shows, with a link to report it. The error code goes along as context.</p>
+		<div class="error-demo">
+			<p class="error-demo__message"><strong>Your settings couldn’t be saved.</strong> Error code <code>settings_save_failed</code>.</p>
+			<button type="button" class="error-demo__report" data-report aria-controls="error-demo-form" disabled>Report this problem</button>
+			<form class="error-demo__form" id="error-demo-form" data-error-form novalidate hidden>
+				<label class="core-demo__field">
+					<span>What were you doing?</span>
+					<textarea data-message rows="3"></textarea>
+				</label>
+				<div class="error-demo__system" data-system hidden>
+					<label><input type="checkbox" data-include-system> Include system information</label>
+					<details data-system-preview><summary>Preview system information</summary><pre></pre></details>
+				</div>
+				<button type="submit" class="core-demo__send">Send report</button>
+			</form>
+			<p class="core-demo__status" role="status" data-status></p>
+		</div>
+		<details class="core-demo__code"><summary>Show the code</summary><Fragment set:html={tabs[2].code} /></details>
+	</section>
+
+	<div class="core-demo__challenge" data-challenge></div>
+
+	<div class="core-demo__log">
+		<h4 id="core-log-heading">What <code>@tellbox/core</code> did</h4>
+		<ol aria-labelledby="core-log-heading" data-log></ol>
+	</div>
+</div>
+<script>
+	import { mountCoreDemo } from '../lib/core-demo';
+	for (const root of document.querySelectorAll<HTMLElement>('[data-core-demo]')) {
+		mountCoreDemo(root, { endpoint: root.dataset.endpoint!, site: root.dataset.site! });
+	}
+</script>

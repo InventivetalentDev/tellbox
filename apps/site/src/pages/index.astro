@@ -1,0 +1,120 @@
+---
+import Layout from '../layouts/Layout.astro';
+import AgentPrompt from '../components/AgentPrompt.astro';
+import CoreDemo from '../components/CoreDemo.astro';
+import WidgetDemo from '../components/WidgetDemo.astro';
+import { features, getSection, render, tagline } from '../lib/readme';
+import { demo } from '../lib/demo';
+
+// The deploy sub-steps follow the README's Deploy section. Keep them in step with it.
+const deploySteps = [
+	{ title: 'Clone and install', html: 'Clone the repository and run <code>yarn install</code>.' },
+	{ title: 'Create the database', html: 'Create the D1 database, put its ID in <code>wrangler.jsonc</code> and apply the migrations.' },
+	{ title: 'Set up Turnstile', html: 'Create a Turnstile widget in the Cloudflare dashboard and store its secret with <code>wrangler secret put</code>.' },
+	{ title: 'Store target secrets', html: 'Store each Discord, Slack, ntfy or webhook URL as a Worker secret.' },
+	{ title: 'Describe your site', html: 'Write <code>SITES</code> in <code>wrangler.jsonc</code>: origins, categories, retention and targets. <a href="/docs/configure-a-site/">Field reference</a>' },
+	{ title: 'Add a domain and deploy', html: 'Add a route or custom domain for the Worker, then run <code>yarn deploy</code>.' },
+];
+const laterSteps = [
+	{ href: '/docs/add-the-widget-to-a-page/', title: 'Add the widget', text: 'One script tag that points at your Worker, and a button that calls Tellbox.open().' },
+	{ href: '/docs/set-up-admin-and-mcp/', title: 'Triage feedback', text: 'Optional: put /admin and /mcp behind Cloudflare Access to read and close feedback.' },
+];
+const widgetExample = await render(
+	getSection('add-the-widget-to-a-page').tokens.filter(token => token.type === 'code').slice(0, 1),
+);
+---
+<Layout title="tellbox — Self-hosted feedback" description={tagline}>
+	<section class="hero">
+		<div class="shell hero-grid">
+			<div class="hero-copy">
+				<h1>Feedback on<br class="desktop-break"> <em>your own stack.</em></h1>
+				<p>{tagline}</p>
+				<div class="hero-actions">
+					<a class="button primary" href="/docs/deploy/">Deploy tellbox <span aria-hidden="true">→</span></a>
+					<a href="#demos">Try the demos <span aria-hidden="true">↓</span></a>
+				</div>
+			</div>
+			<figure class="request-flow">
+				<figcaption><span class="flow-light" aria-hidden="true"></span> Feedback request flow</figcaption>
+				<div class="flow-canvas">
+					<div class="flow-entry">
+						<div class="flow-node"><span class="node-label">Browser</span><strong>Your site</strong></div>
+						<span class="flow-arrow" aria-hidden="true">→</span>
+						<div class="flow-node flow-client"><span class="node-label">Drop-in script</span><code>widget.js</code></div>
+					</div>
+					<div class="flow-stem" aria-hidden="true"></div>
+					<div class="flow-worker flow-node"><span class="node-label">Cloudflare</span><strong>Worker</strong></div>
+					<div class="flow-outlets">
+						<div class="flow-node"><span class="node-label">Storage</span><strong>D1</strong></div>
+						<div class="flow-node"><span class="node-label">Delivery</span><strong>Discord / Slack<br>ntfy / webhook</strong></div>
+						<div class="flow-node"><span class="node-label">Triage</span><code>/admin<br>/mcp</code></div>
+					</div>
+				</div>
+			</figure>
+		</div>
+		<div class="shell install">
+			<div>
+				<h2>Add one script tag</h2>
+				<p>Works after you <a href="#get-started">deploy your own Worker</a>.</p>
+				<a href="/docs/add-the-widget-to-a-page/">Integration guide <span aria-hidden="true">↗</span></a>
+			</div>
+			<Fragment set:html={widgetExample} />
+		</div>
+	</section>
+	<section class="shell demo-section" id="demos">
+		<h2>Try tellbox</h2>
+		<p class="demo-note">
+			Both demos send real feedback to a tellbox Worker.{' '}
+			{demo.site === 'demo' ? 'Demo submissions are deleted after one day and aren’t forwarded anywhere.' : `This build sends to the “${demo.site}” site at ${demo.endpoint}.`}
+		</p>
+		<div class="demo-grid">
+			<section class="demo-panel" aria-labelledby="widget-heading">
+				<div class="panel-heading">
+					<h3 id="widget-heading">Drop-in widget</h3>
+					<p>Change the theme and watch the preview, then open the real widget on this page.</p>
+				</div>
+				<WidgetDemo />
+			</section>
+			<section class="demo-panel" aria-labelledby="core-heading">
+				<div class="panel-heading">
+					<h3 id="core-heading"><code>@tellbox/core</code></h3>
+					<p>Use your own markup and let the headless client handle the feedback flow.</p>
+				</div>
+				<CoreDemo />
+			</section>
+		</div>
+	</section>
+	<section class="shell feature-section">
+		<h2>What’s included</h2>
+		<dl>
+			{features.map(feature => <div><dt>{feature.title}</dt><dd set:html={feature.html} /></div>)}
+		</dl>
+	</section>
+	<section class="shell start-section" id="get-started" aria-labelledby="start-heading">
+		<h2 id="start-heading">Get started</h2>
+		<p>tellbox runs in your own Cloudflare account, so you deploy your Worker first. You need a Cloudflare account, Node.js and Yarn 4.</p>
+		<ol class="start-steps">
+			<li class="start-deploy">
+				<div class="start-deploy__head">
+					<strong>Deploy your Worker</strong>
+					<p>Our rough estimate is 30–60 minutes the first time, if you already have a Cloudflare account. It's a guess, not a measured time.</p>
+					<a href="/docs/deploy/">Deploy guide <span aria-hidden="true">→</span></a>
+				</div>
+				<ol class="deploy-steps">
+					{deploySteps.map(step => (
+						<li><strong>{step.title}</strong><span set:html={step.html} /></li>
+					))}
+				</ol>
+			</li>
+			{laterSteps.map(step => (
+				<li>
+					<a href={step.href}>
+						<strong>{step.title}</strong>
+						<span>{step.text}</span>
+					</a>
+				</li>
+			))}
+		</ol>
+		<AgentPrompt />
+	</section>
+</Layout>

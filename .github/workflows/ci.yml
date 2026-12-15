@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      # Node 25 and later no longer include Corepack, which installs the Yarn version from package.json.
+      - run: npm install --global corepack && corepack enable
+      - run: yarn install --immutable
+      - run: yarn workspace @tellbox/core typecheck
+      - run: yarn workspace @tellbox/core test
+      - run: yarn workspace @tellbox/widget typecheck
+      - run: yarn workspace @tellbox/widget test
+      - run: yarn workspace @tellbox/widget build
+      - run: yarn workspace @tellbox/widget size
+      - run: yarn workspace @tellbox/worker typecheck
+      - run: yarn workspace @tellbox/worker test
+      - run: yarn workspace @tellbox/site build
+      - run: yarn check:docs

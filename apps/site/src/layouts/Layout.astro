@@ -1,0 +1,48 @@
+---
+import { npmUrl, repoUrl } from '../lib/demo';
+import '../styles/site.css';
+
+const {
+	title,
+	description = 'tellbox is a self-hosted feedback widget on Cloudflare Workers and D1.',
+	docsPage = false,
+} = Astro.props as { title: string; description?: string; docsPage?: boolean };
+---
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content={description}>
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+	<title>{title}</title>
+</head>
+<body>
+	<a class="skip" href="#main">Skip to content</a>
+	<header class="site-header">
+		<div class="shell site-bar">
+			<a href="/" class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="m8 10 5 5-5 5m8 0h8" fill="none" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>tellbox</a>
+			<nav aria-label="Main navigation">
+				<a href="/docs/deploy/" class:list={[{ 'nav-current': docsPage }]}>Docs</a>
+				<a href={repoUrl}>GitHub</a>
+				<a href={npmUrl}>npm</a>
+				<a href="/privacy/">Privacy</a>
+			</nav>
+		</div>
+	</header>
+	<main id="main">
+		<slot />
+	</main>
+	<footer class="site-footer">
+		<div class="shell site-bar">
+			<a class="brand" href="/">tellbox</a>
+			<nav aria-label="Footer navigation">
+				<a href="/docs/deploy/">Docs</a>
+				<a href={repoUrl}>GitHub</a>
+				<a href={npmUrl}>npm</a>
+				<a href="/privacy/">Privacy</a>
+			</nav>
+		</div>
+	</footer>
+</body>
+</html>

@@ -1,0 +1,12 @@
+---
+import DocsPage from '../../components/DocsPage.astro';
+import { docs, renderSection } from '../../lib/readme';
+
+export function getStaticPaths() {
+	return docs.map(({ slug, title }) => ({ params: { slug }, props: { title } }));
+}
+
+const { slug } = Astro.params;
+const { title } = Astro.props;
+---
+<DocsPage title={title} href={`/docs/${slug}/`} html={await renderSection(slug)} />

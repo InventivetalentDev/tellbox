@@ -1,0 +1,15 @@
+---
+import DocsPage from '../../../components/DocsPage.astro';
+import { guides } from '../../../lib/guides';
+import { render } from '../../../lib/readme';
+
+export function getStaticPaths() {
+	return guides.map(guide => ({ params: { slug: guide.slug }, props: { guide } }));
+}
+
+const { guide } = Astro.props;
+const html = await render(guide.tokens, { headingShift: 0, readmeAnchors: false });
+---
+<DocsPage title={guide.title} href={`/docs/agents/${guide.slug}/`} html={html}>
+	<p class="raw-link">Agents can read this guide as Markdown at <a href={guide.rawPath}><code>tellbox.dev{guide.rawPath}</code></a>.</p>
+</DocsPage>

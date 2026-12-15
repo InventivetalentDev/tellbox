@@ -1,0 +1,36 @@
+---
+// A prompt to paste into a coding agent. It sends the agent to the raw guides, which it can read without a browser.
+const prompt = `Add tellbox feedback to this site. If I don't have a tellbox Worker yet, follow https://tellbox.dev/setup.md to deploy one. Then follow https://tellbox.dev/integrate.md to add the feedback form so it matches the site's design. Ask me before anything that needs my accounts, secrets or decisions.`;
+---
+<div class="agent-prompt">
+	<div class="agent-prompt__head">
+		<h3 id="agent-prompt-heading">Using a coding agent?</h3>
+		<p>Paste this prompt. It points the agent to the <a href="/docs/agents/setup/">setup</a> and <a href="/docs/agents/integrate/">integration</a> guides.</p>
+	</div>
+	<pre aria-labelledby="agent-prompt-heading" tabindex="0" data-prompt>{prompt}</pre>
+	<div class="agent-prompt__actions">
+		<button type="button" data-copy hidden>Copy prompt</button>
+		<span role="status" data-copy-status></span>
+	</div>
+</div>
+<script>
+	const root = document.querySelector<HTMLElement>('.agent-prompt')!;
+	const button = root.querySelector<HTMLButtonElement>('[data-copy]')!;
+	const status = root.querySelector<HTMLElement>('[data-copy-status]')!;
+	const text = root.querySelector<HTMLElement>('[data-prompt]')!.textContent ?? '';
+	// Without the Clipboard API the button stays hidden; the prompt can still be selected and copied.
+	if (navigator.clipboard) {
+		button.hidden = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		button.addEventListener('click', async () => {
+			try {
+				await navigator.clipboard.writeText(text);
+				status.textContent = 'Copied';
+			} catch {
+				status.textContent = 'Couldn’t copy. Select the text instead.';
+			}
+			clearTimeout(timer);
+			timer = setTimeout(() => { status.textContent = ''; }, 4000);
+		});
+	}
+</script>

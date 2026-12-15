@@ -5,5 +5,11 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "scripts": {
+    "check:docs": "node scripts/check-doc-samples.mjs"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
 }

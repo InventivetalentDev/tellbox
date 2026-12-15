@@ -8,6 +8,10 @@ tellbox is a self-hosted feedback widget. Visitors send bug reports, ideas and r
 - **Viewer:** `/admin` lists and triages feedback behind Cloudflare Access.
 - **MCP server:** `/mcp` lets AI agents list, read and close feedback.
 
+Docs and a live demo: [tellbox.dev](https://tellbox.dev).
+
+Using a coding agent? [SETUP.md](SETUP.md) tells it how to deploy tellbox, and [INTEGRATE.md](INTEGRATE.md) how to add the form to your site so it matches your design.
+
 ## How it works
 
 ```
@@ -18,11 +22,12 @@ your site ── widget.js ──► Worker ──► D1 (submissions, deliverie
                              └──► /mcp    (agents, behind Cloudflare Access)
 ```
 
-The repo is a Yarn workspace with three packages:
+The repo is a Yarn workspace with four packages:
 
 | Path | What it is |
 |---|---|
 | `apps/worker` | The Cloudflare Worker: API, delivery, `/admin`, `/mcp`, D1 migrations. |
+| `apps/site` | The tellbox.dev website. It builds its docs pages from this README. |
 | `packages/core` | `@tellbox/core`, the headless client the widget uses. Use it to build your own form UI. |
 | `packages/widget` | The browser widget. The Worker serves its build at `/v1/widget.js`. |
 
@@ -283,6 +288,8 @@ The Worker doesn't store IP addresses. The rate limiter keys on a daily hash of 
 
 The example site in `wrangler.jsonc` allows `http://localhost:3000` and uses Turnstile's test site key.
 
+To work on the website instead of the demo page, run `yarn workspace @tellbox/site dev` in the second terminal. It also serves `http://localhost:3000`, and its demos send to the local Worker.
+
 Checks:
 
 ```sh
@@ -293,6 +300,7 @@ yarn workspace @tellbox/core test
 yarn workspace @tellbox/widget typecheck
 yarn workspace @tellbox/widget test
 yarn workspace @tellbox/widget build && yarn workspace @tellbox/widget size
+yarn check:docs
 ```
 
-The Worker tests run in the Workers runtime with a local D1 database. The gzip limits are 15 KB for the widget and 4 KB for `@tellbox/core`.
+`yarn check:docs` type-checks the TypeScript samples in the docs against `@tellbox/core`'s published types. To skip a sample, write its fence as ` ```ts nocheck `. The Worker tests run in the Workers runtime with a local D1 database. The gzip limits are 15 KB for the widget and 4.5 KB for `@tellbox/core`.

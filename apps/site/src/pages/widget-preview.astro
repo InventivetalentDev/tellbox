@@ -1,0 +1,27 @@
+---
+// The page inside the drop-in widget demo's preview frame on the home page. See src/lib/widget-preview.ts.
+---
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="robots" content="noindex">
+		<!-- The preview must never reach the demo Worker or Turnstile. This blocks both, even if the stubs miss a path. -->
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'">
+		<title>tellbox widget preview</title>
+		<style is:inline>
+			:root { color-scheme: light dark; }
+			/* The home page's --subtle colors in src/styles/site.css. */
+			html, body { margin: 0; height: 100%; background: #e9edfa; }
+			@media (prefers-color-scheme: dark) { html, body { background: #212743; } }
+			/* The dialog opens without the top layer here, so position it against the widget element. */
+			tellbox-widget { display: block; position: relative; box-sizing: border-box; height: 100%; padding-top: .75rem; }
+		</style>
+		<style is:inline id="tellbox-theme"></style>
+	</head>
+	<body>
+		<script>
+			import '../lib/widget-preview';
+		</script>
+	</body>
+</html>
