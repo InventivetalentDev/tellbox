@@ -65,8 +65,10 @@ const css = `
 	button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--_accent) 88%, currentColor); }
 	button:disabled { opacity: .6; cursor: default; }
 	[part="close"] { padding: .25rem .5rem; border-color: transparent; }
-	.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
-	[part="branding"] { font-size: .75rem; color: var(--tellbox-muted, light-dark(#52565a, #bdc1c6)); text-decoration: none; }
+	.actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+	.actions button { flex: none; }
+	/* Long translations wrap inside the link, so it never takes a row of its own. */
+	[part="branding"] { min-width: 0; text-align: end; font-size: .75rem; color: var(--tellbox-muted, light-dark(#52565a, #bdc1c6)); text-decoration: none; }
 	[part="branding"]:hover { text-decoration: underline; }
 	[part="success"] { display: grid; gap: .75rem; }
 	[part="success"] div { display: flex; gap: .5rem; }
