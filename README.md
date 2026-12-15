@@ -195,6 +195,7 @@ Render your controls from `form` and `draft`. Call `selectCategory` on category 
 | `rating` | `{ "kind": "thumbs" \| "stars", "categories": [...] }`, or `null`. |
 | `contact` | `true` shows an optional email field. |
 | `pageUrl` | `full`, `path` (origin and path only) or `off`. |
+| `redactPaths` | Optional, up to 20 path patterns such as `/invite/*`, for paths that contain tokens. Before the page URL is stored, each path segment matched by a `*` becomes `*`. A pattern matches the start of the path, and each `*` matches one non-empty segment. Matching is case-sensitive and compares segments as they appear in the URL, percent-encoded. It applies to new submissions only, and in `full` mode the query string is kept. |
 | `systemInfo` | `{ "categories": [...] }` offers an opt-in system snapshot for those categories, or `null`. |
 | `retentionDays` | Days to keep submissions. |
 | `turnstile` | `{ "siteKey", "secret" }`. `secret` is the name of the secret, not its value. |
@@ -259,7 +260,7 @@ claude mcp add --transport http tellbox https://feedback.tellbox.dev/mcp \
 For each submission, D1 holds the category, rating, message and the time it was sent. It holds these only when the site and visitor provide them:
 
 - the contact email;
-- the page URL, in the site's `pageUrl` mode and without credentials;
+- the page URL, in the site's `pageUrl` mode, without credentials and with the `redactPaths` segments replaced;
 - the site's context fields;
 - the system snapshot, only when the visitor ticks the box. They can preview it first. It includes the viewport, screen size, pixel ratio, orientation, color scheme, language, browser, OS and device type.
 

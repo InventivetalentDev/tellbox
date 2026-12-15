@@ -2,7 +2,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index.ts';
-import { getSites, type SiteConfig } from '../src/sites.ts';
+import { getSites, redactPath, type SiteConfig } from '../src/sites.ts';
 
 const ORIGIN = 'https://example.com';
 const WORKER = 'https://worker.example.com';
@@ -65,6 +65,29 @@ describe('Site config and form', () => {
 		expect(() => config({ ...site, turnstile: { ...site.turnstile, extra: true } })).toThrow(/turnstile.*unknown key.*example/);
 		expect(() => config({ ...site, rating: { kind: 'thumbs', categories: ['bad'] } })).toThrow(/rating.categories.*example/);
 		expect(() => config(site, site)).toThrow(/id.*example/);
+	});
+
+	it('accepts only redactPaths patterns with whole-segment wildcards', () => {
+		const site = getSites(env).get('example')!;
+		const config = (redactPaths: unknown) => getSites({ SITES: [{ ...site, redactPaths }] });
+		expect(config(['/invite/*', '/teams/*/keys/*']).get('example')!.redactPaths).toEqual(['/invite/*', '/teams/*/keys/*']);
+		for (const bad of ['invite/*', '/invite/', '/invite/x*', '/invite', '/invite/*?x', '/a//*', 'x', '/a/./*', '/a/%2E/*', '/é/*']) {
+			expect(() => config([bad])).toThrow(/redactPaths.*example/);
+		}
+		expect(() => config('/invite/*')).toThrow(/redactPaths/);
+	});
+
+	it('redacts matching path segments from the start of the path', () => {
+		const patterns = ['/teams/invite/*', '/s/*/edit'];
+		expect(redactPath('/teams/invite/abc123', patterns)).toBe('/teams/invite/*');
+		expect(redactPath('/teams/invite/abc123/accept', patterns)).toBe('/teams/invite/*/accept');
+		expect(redactPath('/teams/invite/', patterns)).toBe('/teams/invite/');
+		expect(redactPath('/teams/invites/abc', patterns)).toBe('/teams/invites/abc');
+		expect(redactPath('/x/teams/invite/abc', patterns)).toBe('/x/teams/invite/abc');
+		expect(redactPath('/s/42/edit', patterns)).toBe('/s/*/edit');
+		expect(redactPath('/s/42/view', patterns)).toBe('/s/42/view');
+		expect(redactPath('/teams/invite/abc', undefined)).toBe('/teams/invite/abc');
+		expect(redactPath('/teams/invite/abc', ['/*/invite', '/teams/invite/*'])).toBe('/*/invite/*');
 	});
 
 	it('serves the public projection with exact-origin CORS', async () => {
@@ -252,6 +275,17 @@ describe('Submissions', () => {
 		const { id } = await response.json<{ id: string }>();
 		expect(await env.DB.prepare('SELECT page_url FROM submissions WHERE id=?').bind(id).first('page_url'))
 			.toBe(ORIGIN + '/x?query=1#heading');
+	});
+
+	it('stores redacted page URLs in path and full mode', async () => {
+		const site = getSites(env).get('example')!;
+		for (const [pageUrl, expected] of [['path', ORIGIN + '/teams/invite/*'], ['full', ORIGIN + '/teams/invite/*?ref=mail#top']]) {
+			const testEnv = { ...env, SITES: [{ ...site, pageUrl, redactPaths: ['/teams/invite/*'] }], SUBMIT_LIMITER: undefined };
+			const response = await direct(report({ pageUrl: ORIGIN + '/teams/invite/secret-token?ref=mail#top' }), testEnv);
+			expect(response.status).toBe(201);
+			const { id } = await response.json<{ id: string }>();
+			expect(await env.DB.prepare('SELECT page_url FROM submissions WHERE id=?').bind(id).first('page_url')).toBe(expected);
+		}
 	});
 
 	it('caps the declared and actual body size before verification', async () => {

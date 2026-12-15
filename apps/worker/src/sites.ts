@@ -13,6 +13,8 @@ export type SiteConfig = {
 	rating: { kind: 'thumbs' | 'stars'; categories: string[] } | null;
 	contact: boolean;
 	pageUrl: 'full' | 'path' | 'off';
+	/** Path patterns whose `*` segments are replaced with `*` before the page URL is stored, e.g. `/invite/*`. */
+	redactPaths?: string[];
 	systemInfo: { categories: string[] } | null;
 	retentionDays: number;
 	turnstile: { siteKey: string; secret: string };
@@ -61,7 +63,7 @@ function validateSite(raw: unknown, index: number): SiteConfig {
 	const text = (value: unknown) => typeof value === 'string' && value.length > 0;
 	const positiveInt = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value > 0;
 
-	const site = object(raw, 'config', 'id revision allowedOrigins categories defaultCategory rating contact pageUrl systemInfo retentionDays turnstile targets');
+	const site = object(raw, 'config', 'id revision allowedOrigins categories defaultCategory rating contact pageUrl redactPaths systemInfo retentionDays turnstile targets');
 	check(typeof site.id === 'string' && siteId.test(site.id), 'id');
 	check(positiveInt(site.revision), 'revision');
 	check(Array.isArray(site.allowedOrigins) && site.allowedOrigins.length > 0 && site.allowedOrigins.every(origin => {
@@ -88,6 +90,11 @@ function validateSite(raw: unknown, index: number): SiteConfig {
 	}
 	check(typeof site.contact === 'boolean', 'contact');
 	check(site.pageUrl === 'full' || site.pageUrl === 'path' || site.pageUrl === 'off', 'pageUrl');
+	check(site.redactPaths === undefined || (Array.isArray(site.redactPaths) && site.redactPaths.length <= 20 &&
+		site.redactPaths.every(pattern => typeof pattern === 'string' && /^(\/[^/?#\s]+)+$/.test(pattern) && pattern.includes('*') &&
+			pattern.split('/').every(segment => segment === '*' || !segment.includes('*')) &&
+			// Rejects patterns that never match a parsed URL, such as dot segments or unencoded non-ASCII characters.
+			new URL(pattern, 'https://example.org').pathname === pattern)), 'redactPaths');
 	if (site.systemInfo !== null) {
 		const system = object(site.systemInfo, 'systemInfo', 'categories');
 		check(categoryList(system.categories), 'systemInfo.categories');
@@ -120,6 +127,27 @@ function validateSite(raw: unknown, index: number): SiteConfig {
 export function publicForm(site: SiteConfig): PublicForm {
 	const { id, revision, categories, defaultCategory, rating, contact, pageUrl, systemInfo, turnstile } = site;
 	return { siteId: id, revision, categories, defaultCategory, rating, contact, pageUrl, systemInfo, turnstileSiteKey: turnstile.siteKey };
+}
+
+/**
+ * Replaces each path segment that a pattern's `*` matches with `*`. A pattern matches the start of the path, so the
+ * pattern for invite links also redacts the token in `/invite/<token>/accept` and keeps `accept`. Segments are compared
+ * as they appear in the URL, percent-encoded.
+ */
+export function redactPath(pathname: string, patterns: string[] | undefined): string {
+	if (!patterns?.length) return pathname;
+	const segments = pathname.split('/');
+	// Every pattern is matched against the original path, so one pattern can't stop another from matching.
+	const masked = new Set<number>();
+	for (const pattern of patterns) {
+		const parts = pattern.split('/');
+		if (parts.length > segments.length) continue;
+		if (!parts.every((part, index) => part === '*' ? segments[index] !== '' : part === segments[index])) continue;
+		parts.forEach((part, index) => {
+			if (part === '*') masked.add(index);
+		});
+	}
+	return segments.map((segment, index) => masked.has(index) ? '*' : segment).join('/');
 }
 
 export function readSecret(env: WorkerEnv, name: string): string | undefined {

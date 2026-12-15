@@ -1,5 +1,5 @@
 import { deliverNow } from './delivery.ts';
-import { isObject, readSecret, type SiteConfig } from './sites.ts';
+import { isObject, readSecret, redactPath, type SiteConfig } from './sites.ts';
 
 const MAX_BYTES = 16_384;
 // https://developers.cloudflare.com/turnstile/troubleshooting/testing/
@@ -197,6 +197,7 @@ export async function submit(request: Request, env: WorkerEnv, ctx: ExecutionCon
 	if (page) {
 		page.username = '';
 		page.password = '';
+		page.pathname = redactPath(page.pathname, site.redactPaths);
 	}
 	const pageUrl = page && (site.pageUrl === 'path' ? page.origin + page.pathname : page.href);
 	// Measured after parsing: percent-encoding can make the stored URL several times longer than the one sent.
