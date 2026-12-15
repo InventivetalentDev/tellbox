@@ -1,14 +1,16 @@
 ---
 // Privacy notice for tellbox.dev and its live demo. Unstyled; the page layout styles it.
 // The demo site keeps submissions for one day and sends them nowhere (retentionDays: 1, no targets).
+// The operator details and the rights section follow the main policy at legal.inventivetalent.org/privacy.
 ---
-<p><strong>Draft. The operator details below must be filled in before this page goes live.</strong></p>
+<p>Last updated: December 15, 2026</p>
 
-<h2 id="operator">Who runs this site</h2>
-<p>[Operator name, postal address and contact email]</p>
+<h2 id="operator">Who is responsible</h2>
+<p>Haylee Schäfer (inventivetalent) is responsible for processing your data on tellbox.dev and in its live demo. The postal address is in the <a href="https://legal.inventivetalent.org/imprint">imprint</a>. For anything about privacy, write to <a href="mailto:privacy@inventivetalent.org">privacy@inventivetalent.org</a>.</p>
 
 <h2 id="site">This website</h2>
 <p>tellbox.dev is a static website hosted on Cloudflare. The site itself sets no cookies and loads no analytics. Cloudflare processes your IP address and request details to deliver the pages and protect them from attacks. The home page also loads the demo widget script from the demo Worker, which also runs on Cloudflare.</p>
+<p>Legal basis: our legitimate interest in running a secure and reliable website (Art. 6(1)(f) GDPR).</p>
 
 <h2 id="demo">The live demo</h2>
 <p>The demo forms send real submissions to a tellbox Worker on Cloudflare. For each submission it stores the category, rating, message, the time it was sent, the address of the page you sent it from, and which demo you used. The error report example also sends its sample error code. It also stores these, only when you provide them:</p>
@@ -16,8 +18,26 @@
 	<li>the email address you enter;</li>
 	<li>the system snapshot, only when you tick the box. You can preview it first. It includes the viewport, screen size, pixel ratio, orientation, color scheme, language, browser, OS and device type.</li>
 </ul>
-<p>The Worker doesn't store IP addresses. To limit spam, it counts submissions per visitor with a daily hash of the IP address. Demo submissions are deleted after one day and aren't forwarded anywhere. Please don't enter personal information in the demo.</p>
+<p>The Worker doesn't store IP addresses. To limit spam, it counts submissions per visitor with a daily hash of the IP address. Demo submissions are deleted after one day, and database backups keep them for up to 30 more days. They aren't forwarded anywhere. Please don't enter personal information in the demo.</p>
 <p>The demo uses Cloudflare Turnstile to tell people from bots. Turnstile loads when you open the widget or start using one of the other demos. It runs in your browser and sends signals about the browser to Cloudflare. When you send, the Worker passes your IP address to Cloudflare to check the Turnstile result.</p>
+<p>Legal basis: our legitimate interest in showing how tellbox works and keeping spam out (Art. 6(1)(f) GDPR). System snapshot: your consent (Art. 6(1)(a) GDPR).</p>
+
+<h2 id="recipients">Who receives data</h2>
+<p><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> hosts the website and the demo Worker, stores the demo submissions and runs Turnstile. We also share data if the law requires it, for example with courts or authorities.</p>
+<p>Cloudflare is based in the USA and may process data there. Transfers rely on the European Commission's adequacy decision for the EU-US Data Privacy Framework if Cloudflare is certified, and otherwise on the Commission's standard contractual clauses (Art. 45 and 46 GDPR). You can ask us for details and a copy of the safeguards.</p>
+
+<h2 id="rights">Your rights</h2>
+<p>You can ask us to:</p>
+<ul>
+	<li>tell you which personal data we hold about you and give you a copy (Art. 15 GDPR);</li>
+	<li>correct wrong or incomplete data (Art. 16 GDPR);</li>
+	<li>delete your data (Art. 17 GDPR);</li>
+	<li>restrict how we use it (Art. 18 GDPR);</li>
+	<li>hand over data you gave us in a machine-readable format (Art. 20 GDPR).</li>
+</ul>
+<p>You can object at any time to processing that is based on our legitimate interests, for reasons that arise from your particular situation (Art. 21 GDPR). You can also withdraw a consent at any time. That does not affect what happened before you withdrew it.</p>
+<p>Write to <a href="mailto:privacy@inventivetalent.org">privacy@inventivetalent.org</a>. We answer within one month. If a request is complex, the law lets us extend this by up to two months, and we will tell you if we do.</p>
+<p>You can also complain to a data protection authority, for example the one where you live. The authority responsible for us is the <a href="https://www.baden-wuerttemberg.datenschutz.de/">State Commissioner for Data Protection and Freedom of Information Baden-Württemberg (LfDI)</a>.</p>
 
 <h2 id="tellbox">Sites that use tellbox</h2>
 <p>tellbox is software that each site runs in its own Cloudflare account. When you send feedback on another site, that site's operator decides what is stored and for how long. Their privacy policy applies.</p>
