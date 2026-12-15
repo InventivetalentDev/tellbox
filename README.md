@@ -94,6 +94,7 @@ Script attributes:
 | `data-lang` | `en` or `de`. Defaults to the page's `lang` attribute, then the browser language. |
 | `data-theme` | `light`, `dark` or `auto`. |
 | `data-privacy-url` | Link shown under the form. |
+| `data-branding` | `off` hides the "Powered by tellbox" link next to the Send button. |
 
 To configure it in code instead, leave out `data-site` and call `Tellbox.init()`. Here `endpoint` is required:
 
@@ -102,6 +103,7 @@ Tellbox.init({
   site: 'my-site',
   endpoint: 'https://feedback.tellbox.dev',
   privacyUrl: 'https://example.org/privacy',
+  branding: false, // hides the "Powered by tellbox" link
   translations: { title: 'Tell us what you think' },
   // Extra fields stored with each submission: at most 10 string values.
   context: () => ({ plan: currentUser.plan, version: APP_VERSION }),
@@ -115,7 +117,7 @@ To match your site's look, set CSS custom properties on `tellbox-widget`:
 | Property | Styles |
 |---|---|
 | `--tellbox-bg`, `--tellbox-fg` | Dialog background and text. |
-| `--tellbox-muted` | Hints and the privacy line. |
+| `--tellbox-muted` | Hints, the privacy line and the "Powered by tellbox" link. |
 | `--tellbox-accent`, `--tellbox-accent-fg` | Send and Done buttons, selected choices, links and focus rings; text on the Send and Done buttons. |
 | `--tellbox-border` | Dialog, field, choice and button borders. |
 | `--tellbox-field-bg` | Message and email fields. |

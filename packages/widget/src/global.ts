@@ -8,6 +8,8 @@ type InitOptions = {
 	lang?: string;
 	theme?: 'light' | 'dark' | 'auto';
 	privacyUrl?: string;
+	/** Set to `false` to hide the "Powered by tellbox" link. */
+	branding?: boolean;
 	translations?: Partial<Strings>;
 	context?: TellboxWidget['context'];
 };
@@ -28,6 +30,7 @@ window.Tellbox = {
 		widget = document.createElement('tellbox-widget') as TellboxWidget;
 		for (const [name, value] of Object.entries({
 			site: options.site, endpoint: options.endpoint, lang: options.lang, theme: options.theme, 'privacy-url': options.privacyUrl,
+			branding: options.branding === false ? 'off' : undefined,
 		})) {
 			if (value !== undefined) widget.setAttribute(name, value);
 		}
@@ -44,9 +47,10 @@ window.Tellbox = {
 
 const script = document.currentScript as HTMLScriptElement | null;
 if (script?.dataset.site !== undefined) {
-	const { site, endpoint, lang, theme, privacyUrl } = script.dataset;
+	const { site, endpoint, lang, theme, privacyUrl, branding } = script.dataset;
 	const init = () => window.Tellbox.init({
 		site, endpoint: endpoint ?? new URL(script.src).origin, lang, theme: theme as InitOptions['theme'], privacyUrl,
+		branding: branding !== 'off',
 	});
 	if (document.body) init();
 	else document.addEventListener('DOMContentLoaded', init, { once: true });

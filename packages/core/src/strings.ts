@@ -4,7 +4,7 @@ export type Strings = {
 	ratingLegend: string; thumbsUp: string; thumbsDown: string; star: string;
 	message: string; messageOptional: string; contact: string; contactHint: string;
 	system: string; systemPreview: string;
-	privacy: string; privacyLink: string;
+	privacy: string; privacyLink: string; poweredBy: string;
 	send: string; sending: string;
 	success: string; reference: string; copy: string; copied: string; done: string;
 	errors: Record<string, string>;
@@ -31,6 +31,7 @@ export const strings: { en: Strings; de: Strings } = {
 		systemPreview: 'Preview system information',
 		privacy: 'Your feedback is shared with the site team.',
 		privacyLink: 'Privacy policy',
+		poweredBy: 'Powered by tellbox',
 		send: 'Send',
 		sending: 'Sending…',
 		success: 'Feedback sent.',
@@ -70,6 +71,7 @@ export const strings: { en: Strings; de: Strings } = {
 		systemPreview: 'Vorschau der Systeminformationen',
 		privacy: 'Das Feedback geht an das Team der Website.',
 		privacyLink: 'Datenschutzerklärung',
+		poweredBy: 'Powered by tellbox',
 		send: 'Senden',
 		sending: 'Wird gesendet…',
 		success: 'Feedback gesendet.',
