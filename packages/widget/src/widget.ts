@@ -65,6 +65,9 @@ const css = `
 	button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--_accent) 88%, currentColor); }
 	button:disabled { opacity: .6; cursor: default; }
 	[part="close"] { padding: .25rem .5rem; border-color: transparent; }
+	.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+	[part="branding"] { font-size: .75rem; color: var(--tellbox-muted, light-dark(#52565a, #bdc1c6)); text-decoration: none; }
+	[part="branding"]:hover { text-decoration: underline; }
 	[part="success"] { display: grid; gap: .75rem; }
 	[part="success"] div { display: flex; gap: .5rem; }
 	:focus-visible { outline: 2px solid var(--_accent); outline-offset: 2px; }
@@ -296,7 +299,17 @@ export class TellboxWidget extends HTMLElement {
 		this.#submit.type = 'submit';
 		this.#submit.className = 'primary';
 		this.#updateSubmit();
-		form.append(answers, privacy, slot, this.#status, this.#submit);
+		// The submit button shares its row with the branding link, so the link adds no height to the form.
+		const actions = Object.assign(element('div'), { className: 'actions' });
+		actions.append(this.#submit);
+		if (this.getAttribute('branding') !== 'off') {
+			const branding = element('a', text.poweredBy, 'branding');
+			branding.href = 'https://tellbox.dev';
+			branding.target = '_blank';
+			branding.rel = 'noopener';
+			actions.append(branding);
+		}
+		form.append(answers, privacy, slot, this.#status, actions);
 		form.addEventListener('submit', event => {
 			event.preventDefault();
 			void this.#send(message);

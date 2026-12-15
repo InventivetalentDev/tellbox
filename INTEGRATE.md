@@ -207,6 +207,7 @@ In the dialog itself:
 - Put the status message in an element with `role="status"`.
 - Disable the Send button while `send()` runs. The controller also ignores a second call until the first one finishes. If disabling it moves focus out of the dialog, move focus back to the button afterwards.
 - After a successful send, show the reference ID and a button that closes the dialog.
+- Put a small, muted `strings.<lang>.poweredBy` link to `https://tellbox.dev` in the row with the Send button, on the side away from it, unless the site owner doesn't want it. Don't give it a row of its own.
 
 ## 5. Use the drop-in widget
 

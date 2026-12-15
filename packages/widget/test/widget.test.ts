@@ -91,6 +91,17 @@ describe('TellboxWidget', () => {
 		expect(query('slot').getAttribute('name')).toBe('turnstile');
 	});
 
+	it('shows the branding link next to the submit button unless branding is off', async () => {
+		await widget.open();
+		const branding = query<HTMLAnchorElement>('[part="branding"]');
+		expect(branding.href).toBe('https://tellbox.dev/');
+		expect(branding.parentElement).toBe(query('[part="submit"]').parentElement);
+		widget.close();
+		widget.setAttribute('branding', 'off');
+		query<HTMLInputElement>('input[value="general"]').click();
+		expect(query('[part="branding"]')).toBeNull();
+	});
+
 	it('shows rating and system controls only in their configured categories', async () => {
 		await widget.open();
 		expect(query('[part="rating"]')).toBeNull();
