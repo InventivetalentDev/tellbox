@@ -71,7 +71,7 @@ describe('Site config and form', () => {
 		const site = getSites(env).get('example')!;
 		const config = (redactPaths: unknown) => getSites({ SITES: [{ ...site, redactPaths }] });
 		expect(config(['/invite/*', '/teams/*/keys/*']).get('example')!.redactPaths).toEqual(['/invite/*', '/teams/*/keys/*']);
-		for (const bad of ['invite/*', '/invite/', '/invite/x*', '/invite', '/invite/*?x', '/a//*', 'x']) {
+		for (const bad of ['invite/*', '/invite/', '/invite/x*', '/invite', '/invite/*?x', '/a//*', 'x', '/a/./*', '/a/%2E/*', '/é/*']) {
 			expect(() => config([bad])).toThrow(/redactPaths.*example/);
 		}
 		expect(() => config('/invite/*')).toThrow(/redactPaths/);
@@ -87,6 +87,7 @@ describe('Site config and form', () => {
 		expect(redactPath('/s/42/edit', patterns)).toBe('/s/*/edit');
 		expect(redactPath('/s/42/view', patterns)).toBe('/s/42/view');
 		expect(redactPath('/teams/invite/abc', undefined)).toBe('/teams/invite/abc');
+		expect(redactPath('/teams/invite/abc', ['/*/invite', '/teams/invite/*'])).toBe('/*/invite/*');
 	});
 
 	it('serves the public projection with exact-origin CORS', async () => {

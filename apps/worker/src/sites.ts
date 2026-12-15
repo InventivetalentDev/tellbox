@@ -92,7 +92,9 @@ function validateSite(raw: unknown, index: number): SiteConfig {
 	check(site.pageUrl === 'full' || site.pageUrl === 'path' || site.pageUrl === 'off', 'pageUrl');
 	check(site.redactPaths === undefined || (Array.isArray(site.redactPaths) && site.redactPaths.length <= 20 &&
 		site.redactPaths.every(pattern => typeof pattern === 'string' && /^(\/[^/?#\s]+)+$/.test(pattern) && pattern.includes('*') &&
-			pattern.split('/').every(segment => segment === '*' || !segment.includes('*')))), 'redactPaths');
+			pattern.split('/').every(segment => segment === '*' || !segment.includes('*')) &&
+			// Rejects patterns that never match a parsed URL, such as dot segments or unencoded non-ASCII characters.
+			new URL(pattern, 'https://example.org').pathname === pattern)), 'redactPaths');
 	if (site.systemInfo !== null) {
 		const system = object(site.systemInfo, 'systemInfo', 'categories');
 		check(categoryList(system.categories), 'systemInfo.categories');
@@ -135,15 +137,17 @@ export function publicForm(site: SiteConfig): PublicForm {
 export function redactPath(pathname: string, patterns: string[] | undefined): string {
 	if (!patterns?.length) return pathname;
 	const segments = pathname.split('/');
+	// Every pattern is matched against the original path, so one pattern can't stop another from matching.
+	const masked = new Set<number>();
 	for (const pattern of patterns) {
 		const parts = pattern.split('/');
 		if (parts.length > segments.length) continue;
 		if (!parts.every((part, index) => part === '*' ? segments[index] !== '' : part === segments[index])) continue;
 		parts.forEach((part, index) => {
-			if (part === '*') segments[index] = '*';
+			if (part === '*') masked.add(index);
 		});
 	}
-	return segments.join('/');
+	return segments.map((segment, index) => masked.has(index) ? '*' : segment).join('/');
 }
 
 export function readSecret(env: WorkerEnv, name: string): string | undefined {

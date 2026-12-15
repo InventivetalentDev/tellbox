@@ -195,7 +195,7 @@ Render your controls from `form` and `draft`. Call `selectCategory` on category 
 | `rating` | `{ "kind": "thumbs" \| "stars", "categories": [...] }`, or `null`. |
 | `contact` | `true` shows an optional email field. |
 | `pageUrl` | `full`, `path` (origin and path only) or `off`. |
-| `redactPaths` | Optional. Path patterns such as `/invite/*`. Before the page URL is stored, each path segment matched by a `*` becomes `*`. A pattern matches the start of the path. Use it for paths that contain tokens, such as invite links. |
+| `redactPaths` | Optional, up to 20 path patterns such as `/invite/*`, for paths that contain tokens. Before the page URL is stored, each path segment matched by a `*` becomes `*`. A pattern matches the start of the path, and each `*` matches one non-empty segment. Matching is case-sensitive and compares segments as they appear in the URL, percent-encoded. It applies to new submissions only, and in `full` mode the query string is kept. |
 | `systemInfo` | `{ "categories": [...] }` offers an opt-in system snapshot for those categories, or `null`. |
 | `retentionDays` | Days to keep submissions. |
 | `turnstile` | `{ "siteKey", "secret" }`. `secret` is the name of the secret, not its value. |
